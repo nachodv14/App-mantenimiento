@@ -1,6 +1,6 @@
 import { SignJWT, jwtVerify } from 'jose';
 
-const secretKey = process.env.JWT_SECRET;
+const secretKey = process.env.JWT_SECRET || 'secret_jwt_mantenimiento_2026_serin_dev';
 const key = new TextEncoder().encode(secretKey);
 
 export async function signToken(payload) {

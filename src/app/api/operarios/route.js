@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const plant = searchParams.get('plant');
@@ -8,9 +10,9 @@ export async function GET(request) {
   try {
     let result;
     if (plant) {
-      result = await query("SELECT * FROM users WHERE role = 'operario' AND plant = $1 AND is_active = true ORDER BY full_name ASC;", [plant]);
+      result = await query("SELECT * FROM users WHERE role = 'operario' AND plant = $1 AND is_active = 1 ORDER BY full_name ASC;", [plant]);
     } else {
-      result = await query("SELECT * FROM users WHERE role = 'operario' AND is_active = true ORDER BY full_name ASC;");
+      result = await query("SELECT * FROM users WHERE role = 'operario' AND is_active = 1 ORDER BY full_name ASC;");
     }
     
     return NextResponse.json({ operators: result.rows, status: 'success' });

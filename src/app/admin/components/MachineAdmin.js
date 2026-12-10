@@ -80,6 +80,23 @@ export default function MachineAdmin() {
     }
   };
 
+  const handleDelete = async (item) => {
+    if (!window.confirm(`¿Estás seguro de que deseas eliminar permanentemente la máquina "${item.name}"? Esta acción no se puede deshacer.`)) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/admin/machines/${item.id}`, { method: "DELETE" });
+      if (res.ok) {
+        fetchData();
+      } else {
+        const json = await res.json();
+        alert(json.error || "Error al eliminar la máquina");
+      }
+    } catch (e) {
+      alert("Error de red al intentar eliminar la máquina");
+    }
+  };
+
   if (loading) return <div style={{ padding: "2rem" }}>Cargando máquinas...</div>;
 
   const sectorsList = [...new Set(data.filter(m => m.sector).map(m => m.sector))].sort();
@@ -132,7 +149,10 @@ export default function MachineAdmin() {
                 <td style={{ padding: "0.75rem", fontWeight: 600 }}>{item.name}</td>
                 <td style={{ padding: "0.75rem" }}>{item.is_active ? "🟢 Activa" : "🔴 Inactiva"}</td>
                 <td style={{ padding: "0.75rem" }}>
-                  <button onClick={() => openEditModal(item)} className="btn" style={{ padding: "0.3rem 0.6rem", background: "#f1f5f9" }}>✏️ Editar</button>
+                  <div style={{ display: "flex", gap: "0.5rem" }}>
+                    <button onClick={() => openEditModal(item)} className="btn" style={{ padding: "0.3rem 0.6rem", background: "#f1f5f9" }}>✏️ Editar</button>
+                    <button onClick={() => handleDelete(item)} className="btn" style={{ padding: "0.3rem 0.6rem", background: "#fee2e2", color: "#991b1b", border: "1px solid #fca5a5" }}>🗑️ Eliminar</button>
+                  </div>
                 </td>
               </tr>
             ))}

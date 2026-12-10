@@ -20,13 +20,24 @@ export default function Home() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({ username: username.trim(), password })
       });
 
-      const data = await res.json();
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (jsonErr) {
+        console.error("No se pudo parsear respuesta JSON:", jsonErr);
+      }
 
       if (!res.ok) {
-        setError(data.error || "Credenciales inválidas");
+        setError(data?.error || `Error del servidor (${res.status})`);
+        setLoading(false);
+        return;
+      }
+
+      if (!data || !data.user) {
+        setError("Respuesta inesperada del servidor");
         setLoading(false);
         return;
       }
@@ -46,7 +57,8 @@ export default function Home() {
         router.push("/operario");
       }
     } catch (err) {
-      setError("Error de conexión");
+      console.error("Error de conexión:", err);
+      setError("No se pudo conectar con el servidor. Verifique que la aplicación esté corriendo.");
       setLoading(false);
     }
   };
@@ -72,7 +84,7 @@ export default function Home() {
               style={{ width: "100%", padding: "0.75rem", borderRadius: "6px", border: "1px solid #d1d5db" }}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="Ej: op_juan_a1b2 / admin"
+              placeholder="Ingrese su usuario"
             />
           </div>
           <div className="form-group" style={{ marginBottom: "2rem" }}>

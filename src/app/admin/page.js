@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import DictionaryAdmin from "./components/DictionaryAdmin";
 import MachineAdmin from "./components/MachineAdmin";
+import MaintenanceProgramsAdmin from "./components/MaintenanceProgramsAdmin";
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -115,6 +116,22 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleDeleteUser = async (u) => {
+    if (!confirm(`¿Estás seguro de que deseas eliminar al usuario "${u.full_name}" (${u.username})?\n\nEsta acción es permanente y no se puede deshacer.`)) return;
+    try {
+      const res = await fetch(`/api/admin/users/${u.id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (res.ok) {
+        alert(`Usuario "${u.full_name}" eliminado correctamente.`);
+        fetchUsers();
+      } else {
+        alert(data.error || 'Error al eliminar el usuario');
+      }
+    } catch (e) {
+      alert('Error de red al intentar eliminar el usuario');
+    }
+  };
+
   const handleSyncSheets = async () => {
     try {
       setSaving(true);
@@ -161,6 +178,7 @@ export default function AdminDashboard() {
       <div style={{ display: "flex", gap: "1rem", marginBottom: "2rem", borderBottom: "2px solid #e2e8f0", paddingBottom: "0.5rem", overflowX: "auto" }}>
         <button onClick={() => setActiveTab('users')} style={{ background: "none", border: "none", padding: "0.5rem 1rem", fontSize: "1rem", cursor: "pointer", fontWeight: activeTab === 'users' ? 'bold' : 'normal', color: activeTab === 'users' ? 'var(--primary)' : 'var(--text-muted)', borderBottom: activeTab === 'users' ? '3px solid var(--primary)' : 'none' }}>Usuarios</button>
         <button onClick={() => setActiveTab('machines')} style={{ background: "none", border: "none", padding: "0.5rem 1rem", fontSize: "1rem", cursor: "pointer", fontWeight: activeTab === 'machines' ? 'bold' : 'normal', color: activeTab === 'machines' ? 'var(--primary)' : 'var(--text-muted)', borderBottom: activeTab === 'machines' ? '3px solid var(--primary)' : 'none' }}>Máquinas</button>
+        <button onClick={() => setActiveTab('maintenance_programs')} style={{ background: "none", border: "none", padding: "0.5rem 1rem", fontSize: "1rem", cursor: "pointer", fontWeight: activeTab === 'maintenance_programs' ? 'bold' : 'normal', color: activeTab === 'maintenance_programs' ? 'var(--primary)' : 'var(--text-muted)', borderBottom: activeTab === 'maintenance_programs' ? '3px solid var(--primary)' : 'none' }}>Programas de mantenimiento</button>
         <button onClick={() => setActiveTab('plants')} style={{ background: "none", border: "none", padding: "0.5rem 1rem", fontSize: "1rem", cursor: "pointer", fontWeight: activeTab === 'plants' ? 'bold' : 'normal', color: activeTab === 'plants' ? 'var(--primary)' : 'var(--text-muted)', borderBottom: activeTab === 'plants' ? '3px solid var(--primary)' : 'none' }}>Plantas</button>
         <button onClick={() => setActiveTab('record_types')} style={{ background: "none", border: "none", padding: "0.5rem 1rem", fontSize: "1rem", cursor: "pointer", fontWeight: activeTab === 'record_types' ? 'bold' : 'normal', color: activeTab === 'record_types' ? 'var(--primary)' : 'var(--text-muted)', borderBottom: activeTab === 'record_types' ? '3px solid var(--primary)' : 'none' }}>Tipos de Registro</button>
         <button onClick={() => setActiveTab('nature_types')} style={{ background: "none", border: "none", padding: "0.5rem 1rem", fontSize: "1rem", cursor: "pointer", fontWeight: activeTab === 'nature_types' ? 'bold' : 'normal', color: activeTab === 'nature_types' ? 'var(--primary)' : 'var(--text-muted)', borderBottom: activeTab === 'nature_types' ? '3px solid var(--primary)' : 'none' }}>Nat. de mtto</button>
@@ -236,12 +254,21 @@ export default function AdminDashboard() {
                     </td>
                     <td style={{ padding: "1rem" }}>{u.is_active ? "🟢 Activo" : "🔴 Inactivo"}</td>
                     <td style={{ padding: "1rem" }}>
-                      <button
-                        onClick={() => openEditModal(u)}
-                        style={{ padding: "0.4rem 0.8rem", cursor: "pointer", background: "#e5e7eb", border: "1px solid #d1d5db", borderRadius: "4px" }}
-                      >
-                        ✏️ Editar
-                      </button>
+                      <div style={{ display: 'flex', gap: '0.5rem' }}>
+                        <button
+                          onClick={() => openEditModal(u)}
+                          style={{ padding: "0.4rem 0.8rem", cursor: "pointer", background: "#e5e7eb", border: "1px solid #d1d5db", borderRadius: "4px", fontSize: '0.85rem', fontWeight: 600 }}
+                        >
+                          ✏️ Editar
+                        </button>
+                        <button
+                          onClick={() => handleDeleteUser(u)}
+                          style={{ padding: "0.4rem 0.8rem", cursor: "pointer", background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: "4px", fontSize: '0.85rem', fontWeight: 600, color: '#991b1b' }}
+                          title="Eliminar usuario definitivamente"
+                        >
+                          🗑️ Eliminar
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -306,6 +333,7 @@ export default function AdminDashboard() {
       )}
 
       {activeTab === 'machines' && <MachineAdmin />}
+      {activeTab === 'maintenance_programs' && <MaintenanceProgramsAdmin />}
       {activeTab === 'plants' && <DictionaryAdmin table="plants" title="Plantas" />}
       {activeTab === 'record_types' && <DictionaryAdmin table="record_types" title="Tipos de Registro" />}
       {activeTab === 'nature_types' && <DictionaryAdmin table="nature_types" title="Naturaleza de Falla" />}

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import TaskRow from "./TaskRow";
+import OperarioChecklistModal from "@/components/mantenimiento/OperarioChecklistModal";
 
 export default function OperarioView() {
   const router = useRouter();
@@ -20,6 +21,32 @@ export default function OperarioView() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [todayTasks, setTodayTasks] = useState([]);
   const [machinesOut, setMachinesOut] = useState([]);
+
+  // Estado para el modal de checklist de preventivo
+  const [checklistModalOpen, setChecklistModalOpen] = useState(false);
+  const [activeChecklistIndex, setActiveChecklistIndex] = useState(null);
+  const [activeChecklistTask, setActiveChecklistTask] = useState(null);
+
+  const handleOpenChecklist = (taskIndex, taskObj) => {
+    setActiveChecklistIndex(taskIndex);
+    setActiveChecklistTask(taskObj);
+    setChecklistModalOpen(true);
+  };
+
+  const handleConfirmChecklist = (checklistResult) => {
+    if (activeChecklistIndex === null) return;
+    setTasks(prev => {
+      const next = [...prev];
+      const current = next[activeChecklistIndex];
+      next[activeChecklistIndex] = {
+        ...current,
+        checklist_completed: true,
+        checklist_data: checklistResult
+      };
+      return next;
+    });
+    setChecklistModalOpen(false);
+  };
 
   useEffect(() => {
     const savedPlant = sessionStorage.getItem("mantenimiento_current_plant");
@@ -39,29 +66,41 @@ export default function OperarioView() {
 
       // Cargar operarios (para los acompañantes)
       fetch(`/api/operarios?plant=${savedPlant}`)
-        .then(res => res.json())
+        .then(res => res.ok ? res.json() : { operators: [] })
         .then(data => {
-          if (data.operators) setOperariosList(data.operators);
-        });
+          if (data && data.operators) setOperariosList(data.operators);
+        })
+        .catch(err => console.error("Error loading operarios:", err));
 
-      // Cargar datos de listas y máquinas
-      fetch(`/api/data?plant=${savedPlant}`)
-        .then(res => res.json())
+      // Cargar datos de listas y máquinas (user_id para filtrar visibilidad de categorías)
+      fetch(`/api/data?plant=${savedPlant}&user_id=${uId || ''}`)
+        .then(res => res.ok ? res.json() : null)
         .then(data => {
-          setOptions(data);
+          if (data && !data.error) {
+            setOptions({
+              machines: data.machines || [],
+              recordTypes: data.recordTypes || [],
+              natureTypes: data.natureTypes || [],
+              buildingCategories: data.buildingCategories || [],
+              absenceReasons: data.absenceReasons || [],
+              programasCatalogo: data.programasCatalogo || []
+            });
+          }
           setTasks(prev => prev.length === 0 ? [{
             record_type: '', description: '', start_time_h: '', start_time_m: '00', end_time_h: '', end_time_m: '00',
             start_out_date: '', start_out_h: '', start_out_m: '00', end_out_date: '', end_out_h: '', end_out_m: '00',
             machine_id: '', nature: '', deviation: '', category: '', final_state: 'Funcional', companions: []
           }] : prev);
-        });
+        })
+        .catch(err => console.error("Error loading options:", err));
 
       // Cargar configuraciones de turnos
       fetch(`/api/shifts?plant=${savedPlant}`)
-        .then(res => res.json())
+        .then(res => res.ok ? res.json() : { shifts: [] })
         .then(data => {
-          if (data.shifts) setShiftConfigs(data.shifts);
-        });
+          if (data && data.shifts) setShiftConfigs(data.shifts);
+        })
+        .catch(err => console.error("Error loading shifts:", err));
 
       fetchSidebarData(savedPlant, uId);
     }
@@ -190,6 +229,19 @@ export default function OperarioView() {
         return;
       }
 
+      // Validar que los preventivos de máquinas tengan el Checklist 100% completado
+      const tasksPreventivoIncompleto = tasks.filter(t => {
+        if (t.record_type !== 'Mantenimiento de máquina (OT)') return false;
+        const n = (t.nature || '').toLowerCase();
+        const isPreventivo = n.includes('preventiv') && !n.includes('condicional');
+        return isPreventivo && !t.checklist_completed;
+      });
+      if (tasksPreventivoIncompleto.length > 0) {
+        alert(`Atención: Hay ${tasksPreventivoIncompleto.length} tarea(s) de Mantenimiento Preventivo con el checklist pendiente. Debe ingresar y completar el 100% del checklist para poder finalizar la jornada.`);
+        setIsSubmitting(false);
+        return;
+      }
+
 
       // Procesar tiempos para el backend
       const formattedTasks = tasks.map(t => ({
@@ -274,13 +326,17 @@ export default function OperarioView() {
                 </div>
               ) : (
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                  {todayTasks.map(t => (
-                    <li key={t.id} style={{ padding: '0.75rem', borderBottom: '1px solid #e5e7eb', fontSize: '0.9rem' }}>
-                      <strong style={{ color: 'var(--primary)', display: 'block' }}>{t.task_type}</strong>
-                      {t.machine_name && <span>{t.machine_name} <br /></span>}
-                      <span style={{ color: '#64748b' }}>{t.start_time_fmt} - {t.end_time_fmt}</span>
-                    </li>
-                  ))}
+                  {todayTasks.map(t => {
+                    const startTime = t.start_time_fmt || (t.start_time ? (typeof t.start_time === 'string' && t.start_time.includes('T') ? t.start_time.split('T')[1].substring(0, 5) : String(t.start_time).substring(0, 5)) : '');
+                    const endTime = t.end_time_fmt || (t.end_time ? (typeof t.end_time === 'string' && t.end_time.includes('T') ? t.end_time.split('T')[1].substring(0, 5) : String(t.end_time).substring(0, 5)) : '');
+                    return (
+                      <li key={t.id} style={{ padding: '0.75rem', borderBottom: '1px solid #e5e7eb', fontSize: '0.9rem' }}>
+                        <strong style={{ color: 'var(--primary)', display: 'block' }}>{t.task_type}</strong>
+                        {t.machine_name && <span>{t.machine_name} <br /></span>}
+                        <span style={{ color: '#64748b' }}>{startTime} - {endTime}</span>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -362,6 +418,7 @@ export default function OperarioView() {
                     currentOperator={currentUser?.id}
                     turnoSeleccionado={turno}
                     shiftConfigs={shiftConfigs}
+                    onOpenChecklist={handleOpenChecklist}
                   />
                 ))}
               </div>
@@ -412,6 +469,18 @@ export default function OperarioView() {
           </div>
         </div>
       </main>
+
+      {/* Modal Interactivo de Checklist Preventivo */}
+      {checklistModalOpen && activeChecklistTask && (
+        <OperarioChecklistModal
+          isOpen={checklistModalOpen}
+          onClose={() => setChecklistModalOpen(false)}
+          machine={options.machines?.find(m => m.id === activeChecklistTask.machine_id) || { id: activeChecklistTask.machine_id }}
+          nature={activeChecklistTask.nature}
+          initialData={activeChecklistTask.checklist_data}
+          onConfirm={handleConfirmChecklist}
+        />
+      )}
     </>
   );
 }

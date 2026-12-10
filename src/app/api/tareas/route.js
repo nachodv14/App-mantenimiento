@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { runGoogleSheetsSync } from '@/lib/syncSheets';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(request) {
   try {
     const data = await request.json();
@@ -13,8 +15,29 @@ export async function POST(request) {
 
     const timeToMins = (timeStr) => {
       if (!timeStr) return -1;
-      const [h, m] = timeStr.split(':').map(Number);
-      return h * 60 + m;
+      if (timeStr instanceof Date) {
+        return timeStr.getUTCHours() * 60 + timeStr.getUTCMinutes();
+      }
+      if (typeof timeStr === 'string' && timeStr.includes('T')) {
+        const timePart = timeStr.split('T')[1];
+        const [h, m] = timePart.split(':').map(Number);
+        return h * 60 + m;
+      }
+      const [h, m] = String(timeStr).split(':').map(Number);
+      return (isNaN(h) || isNaN(m)) ? -1 : h * 60 + m;
+    };
+
+    const formatTimeDisplay = (val) => {
+      if (!val) return '';
+      if (val instanceof Date) {
+        const hh = String(val.getUTCHours()).padStart(2, '0');
+        const mm = String(val.getUTCMinutes()).padStart(2, '0');
+        return `${hh}:${mm}`;
+      }
+      if (typeof val === 'string' && val.includes('T')) {
+        return val.split('T')[1].substring(0, 5);
+      }
+      return String(val).substring(0, 5);
     };
 
     const getSegments = (s, e) => {
@@ -53,7 +76,7 @@ export async function POST(request) {
       for (let j = i + 1; j < data.tasks.length; j++) {
         const t2 = data.tasks[j];
         const u2 = getInvolvedUsers(t2);
-        
+
         let shareUser = false;
         for (const u of u1) {
           if (u2.has(u)) { shareUser = true; break; }
@@ -63,7 +86,7 @@ export async function POST(request) {
           const s2 = timeToMins(t2.start_time);
           const e2 = timeToMins(t2.end_time);
           if (doOverlap(s1, e1, s2, e2)) {
-            return NextResponse.json({ error: `Conflicto en fecha ${data.task_date}: El renglón ${i+1} (${t1.start_time} a ${t1.end_time}) y el renglón ${j+1} (${t2.start_time} a ${t2.end_time}) se superponen en horario para uno de los operarios.` }, { status: 400 });
+            return NextResponse.json({ error: `Conflicto en fecha ${data.task_date}: El renglón ${i + 1} (${t1.start_time} a ${t1.end_time}) y el renglón ${j + 1} (${t2.start_time} a ${t2.end_time}) se superponen en horario para uno de los operarios.` }, { status: 400 });
           }
         }
       }
@@ -71,11 +94,13 @@ export async function POST(request) {
 
     // 2. Validar solapamiento con base de datos (tareas ya cargadas)
     const existingRes = await query(`
-      SELECT id, operator_id, companions, start_time, end_time 
+      SELECT id, operator_id, companions, 
+             CONVERT(VARCHAR(5), start_time, 108) as start_time, 
+             CONVERT(VARCHAR(5), end_time, 108) as end_time 
       FROM tasks 
       WHERE task_date = $1 AND status != 'REJECTED'
     `, [data.task_date]);
-    
+
     const existingTasks = existingRes.rows;
 
     for (let i = 0; i < data.tasks.length; i++) {
@@ -89,7 +114,7 @@ export async function POST(request) {
         try {
           const exComps = typeof exTask.companions === 'string' ? JSON.parse(exTask.companions) : (exTask.companions || []);
           exComps.forEach(c => exUsers.add(c));
-        } catch(e) {}
+        } catch (e) { }
 
         let shareUser = false;
         for (const u of u1) {
@@ -100,9 +125,9 @@ export async function POST(request) {
           const s2 = timeToMins(exTask.start_time);
           const e2 = timeToMins(exTask.end_time);
           if (doOverlap(s1, e1, s2, e2)) {
-            const exStart = exTask.start_time ? exTask.start_time.substring(0, 5) : '';
-            const exEnd = exTask.end_time ? exTask.end_time.substring(0, 5) : '';
-            return NextResponse.json({ error: `Conflicto en fecha ${data.task_date}: El renglón ${i+1} (${t1.start_time} a ${t1.end_time}) se solapa con una tarea ya registrada en la base de datos (de ${exStart} a ${exEnd}) para uno de los operarios.` }, { status: 400 });
+            const exStart = formatTimeDisplay(exTask.start_time);
+            const exEnd = formatTimeDisplay(exTask.end_time);
+            return NextResponse.json({ error: `Conflicto en fecha ${data.task_date}: El renglón ${i + 1} (${t1.start_time} a ${t1.end_time}) se solapa con una tarea ya registrada en la base de datos (de ${exStart} a ${exEnd}) para uno de los operarios.` }, { status: 400 });
           }
         }
       }
@@ -111,59 +136,47 @@ export async function POST(request) {
     // Función para calcular la diferencia de minutos entre dos horas (HH:MM)
     const calculateMinutes = (start, end) => {
       if (!start || !end) return null;
-      const [sh, sm] = start.split(':').map(Number);
-      const [eh, em] = end.split(':').map(Number);
-      let diff = (eh * 60 + em) - (sh * 60 + sm);
+      const sMins = timeToMins(start);
+      const eMins = timeToMins(end);
+      if (sMins < 0 || eMins < 0) return null;
+      let diff = eMins - sMins;
       if (diff < 0) diff += 24 * 60; // Si cruza la medianoche
       return diff;
     };
 
     const calculateProductiveDowntime = (faultStart, faultEnd, prodStartStr, prodEndStr) => {
-      if (!prodStartStr || !prodEndStr) return 0; // Si no hay horario, se asume 0 productiva
-      if (isNaN(faultStart.getTime()) || isNaN(faultEnd.getTime())) return 0;
-      if (faultStart >= faultEnd) return 0;
+      if (!prodStartStr || !prodEndStr) return 0;
+      if (!faultStart || !faultEnd) return 0;
+      const dStart = faultStart instanceof Date ? faultStart : new Date(faultStart);
+      const dEnd = faultEnd instanceof Date ? faultEnd : new Date(faultEnd);
+      if (isNaN(dStart.getTime()) || isNaN(dEnd.getTime())) return 0;
+      if (dStart >= dEnd) return 0;
 
-      const parseTime = (str) => {
-        const [h, m] = str.split(':').map(Number);
-        return h * 60 + m;
+      const ps = timeToMins(prodStartStr);
+      const pe = timeToMins(prodEndStr);
+      if (ps < 0 || pe < 0) return 0;
+
+      const prodSegments = (ps <= pe) ? [[ps, pe]] : [[0, pe], [ps, 1440]];
+
+      const getMidnightUTC = (d) => {
+        const copy = new Date(d.getTime());
+        copy.setUTCHours(24, 0, 0, 0);
+        return copy;
       };
 
-      const ps = parseTime(prodStartStr);
-      const pe = parseTime(prodEndStr);
-
-      const getProductiveSegmentsForDay = () => {
-        if (ps <= pe) {
-          return [[ps, pe]];
-        } else {
-          return [[0, pe], [ps, 1440]];
-        }
-      };
-      const prodSegments = getProductiveSegmentsForDay();
-
-      const getArgMidnight = (d) => {
-        const argTime = d.getTime() - (3 * 60 * 60 * 1000);
-        const argDate = new Date(argTime);
-        argDate.setUTCHours(24, 0, 0, 0);
-        return new Date(argDate.getTime() + (3 * 60 * 60 * 1000));
-      };
-
-      const getArgMins = (d) => {
-        const argTime = d.getTime() - (3 * 60 * 60 * 1000);
-        const argDate = new Date(argTime);
-        return argDate.getUTCHours() * 60 + argDate.getUTCMinutes() + argDate.getUTCSeconds() / 60;
+      const getMinsUTC = (d) => {
+        return d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60;
       };
 
       let totalDowntime = 0;
-      let currentStart = new Date(faultStart);
-      
-      while (currentStart < faultEnd) {
-        let currentDayEnd = getArgMidnight(currentStart);
-        
-        let currentSegmentEnd = currentDayEnd < faultEnd ? currentDayEnd : faultEnd;
-        
-        const startMins = getArgMins(currentStart);
-        const endMins = getArgMins(currentSegmentEnd);
-        
+      let currentStart = new Date(dStart.getTime());
+
+      while (currentStart < dEnd) {
+        let currentDayEnd = getMidnightUTC(currentStart);
+        let currentSegmentEnd = currentDayEnd < dEnd ? currentDayEnd : dEnd;
+
+        const startMins = getMinsUTC(currentStart);
+        const endMins = getMinsUTC(currentSegmentEnd);
         const actualEndMins = (endMins === 0 && currentSegmentEnd > currentStart) ? 1440 : endMins;
 
         for (const [pStart, pEnd] of prodSegments) {
@@ -190,27 +203,38 @@ export async function POST(request) {
 
     // Guardar cada tarea en la DB
     for (const t of data.tasks) {
+      const isMachineTask = (t.record_type || '').toLowerCase().includes('maquina') || (t.record_type || '').toLowerCase().includes('máquina');
+      const cleanMachineId = isMachineTask ? (t.machine_id || null) : null;
+      const cleanNature = isMachineTask ? (t.nature || null) : null;
+      const cleanCategory = !isMachineTask ? (t.category || null) : null;
+      const cleanAffectsAvail = isMachineTask ? !!t.affects_availability : false;
+      const cleanFinalState = isMachineTask && cleanAffectsAvail ? (t.final_state || 'Funcional') : null;
+
       const totalMinutes = calculateMinutes(t.start_time, t.end_time);
       const companionsCount = Array.isArray(t.companions) ? t.companions.length : 0;
       const manHours = totalMinutes ? (totalMinutes / 60) * (companionsCount + 1) : null;
-      
+
       let taskStartOutTime = null;
-      if (t.start_out_date && t.start_out_h && t.start_out_m) {
-        try { taskStartOutTime = new Date(`${t.start_out_date}T${t.start_out_h}:${t.start_out_m}:00-03:00`).toISOString(); } catch(e){}
-      } else if (t.start_out_h && t.start_out_m) {
-        try { taskStartOutTime = new Date(`${data.task_date}T${t.start_out_h}:${t.start_out_m}:00-03:00`).toISOString(); } catch(e){}
+      if (cleanAffectsAvail) {
+        if (t.start_out_date && t.start_out_h && t.start_out_m) {
+          taskStartOutTime = `${t.start_out_date}T${t.start_out_h}:${t.start_out_m}:00`;
+        } else if (t.start_out_h && t.start_out_m) {
+          taskStartOutTime = `${data.task_date}T${t.start_out_h}:${t.start_out_m}:00`;
+        }
       }
 
       let taskEndOutTime = null;
-      if (t.end_out_date && t.end_out_h && t.end_out_m) {
-        try { taskEndOutTime = new Date(`${t.end_out_date}T${t.end_out_h}:${t.end_out_m}:00-03:00`).toISOString(); } catch(e){}
-      } else if (t.end_out_h && t.end_out_m) {
-        try { taskEndOutTime = new Date(`${data.task_date}T${t.end_out_h}:${t.end_out_m}:00-03:00`).toISOString(); } catch(e){}
+      if (cleanAffectsAvail) {
+        if (t.end_out_date && t.end_out_h && t.end_out_m) {
+          taskEndOutTime = `${t.end_out_date}T${t.end_out_h}:${t.end_out_m}:00`;
+        } else if (t.end_out_h && t.end_out_m) {
+          taskEndOutTime = `${data.task_date}T${t.end_out_h}:${t.end_out_m}:00`;
+        }
       }
 
       let stopTimeMinutes = null;
-      if (t.affects_availability && taskStartOutTime && taskEndOutTime && t.machine_id) {
-        const mc = machineConfigs[t.machine_id] || {};
+      if (cleanAffectsAvail && taskStartOutTime && taskEndOutTime && cleanMachineId) {
+        const mc = machineConfigs[cleanMachineId] || {};
         stopTimeMinutes = calculateProductiveDowntime(new Date(taskStartOutTime), new Date(taskEndOutTime), mc.productive_start, mc.productive_end);
       }
 
@@ -224,8 +248,8 @@ export async function POST(request) {
       }
 
       try {
-        await query(`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS affected_lines text;`);
-      } catch(e) {}
+        await query(`IF COL_LENGTH('tasks', 'affected_lines') IS NULL ALTER TABLE tasks ADD affected_lines NVARCHAR(MAX);`);
+      } catch (e) { }
 
       const text = `
         INSERT INTO tasks (
@@ -253,13 +277,13 @@ export async function POST(request) {
         manHours,
         finalDescription,
         t.record_type,
-        t.category || null,
-        t.machine_id || null,
-        t.nature || null,
+        cleanCategory,
+        cleanMachineId,
+        cleanNature,
         finalDeviation,
         t.observaciones || null,
-        t.affects_availability || false,
-        t.final_state || null,
+        cleanAffectsAvail ? 1 : 0,
+        cleanFinalState,
         'PENDING',
         taskStartOutTime,
         taskEndOutTime,
@@ -270,39 +294,88 @@ export async function POST(request) {
       const insertResult = await query(text, params);
       const taskId = insertResult.rows[0].id;
 
+      // Guardar respuestas de Checklist Preventivo si existen
+      if (t.checklist_data && t.checklist_data.detalles_json) {
+        try {
+          const cd = t.checklist_data;
+          await query(`
+            INSERT INTO mto_checklist_respuestas (
+              id_plantilla, id_programa, task_id, operator_id, fecha_ejecucion,
+              horometro_valor, temperatura_ambiente, hs_unidad_hse, hs_filtro_hfi,
+              presion_succion, temp_succion, presion_descarga, temp_descarga,
+              observaciones_generales, detalles_json, completo_100
+            ) VALUES (
+              $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 1
+            )
+          `, [
+            cd.id_plantilla || null,
+            cd.id_programa || null,
+            taskId,
+            data.operator_id,
+            data.task_date,
+            cd.horometro_valor !== undefined ? cd.horometro_valor : null,
+            cd.temperatura_ambiente !== undefined ? cd.temperatura_ambiente : null,
+            cd.hs_unidad_hse !== undefined ? cd.hs_unidad_hse : null,
+            cd.hs_filtro_hfi !== undefined ? cd.hs_filtro_hfi : null,
+            cd.presion_succion !== undefined ? cd.presion_succion : null,
+            cd.temp_succion !== undefined ? cd.temp_succion : null,
+            cd.presion_descarga !== undefined ? cd.presion_descarga : null,
+            cd.temp_descarga !== undefined ? cd.temp_descarga : null,
+            cd.observaciones_generales || null,
+            JSON.stringify(cd.detalles_json || [])
+          ]);
+        } catch (ckErr) {
+          console.error('Error guardando respuestas de checklist:', ckErr);
+        }
+      }
+
       // Gestionar estado de máquinas fuera de servicio
-      if (t.machine_id) {
-        if (t.affects_availability && t.final_state === 'No Funcional') {
+      if (cleanMachineId && cleanAffectsAvail) {
+        if (cleanFinalState === 'No Funcional') {
           const outStartTime = taskStartOutTime || new Date().toISOString();
+          try {
+            await query(`IF COL_LENGTH('machines_out_of_service', 'task_id') IS NULL ALTER TABLE machines_out_of_service ADD task_id UNIQUEIDENTIFIER NULL;`);
+          } catch (e) { }
           await query(`
             INSERT INTO machines_out_of_service (
-              plant, machine_id, reported_by, start_time, deviation, is_resolved
+              plant, machine_id, reported_by, start_time, deviation, is_resolved, task_id
             ) VALUES (
-              $1, $2, $3, $4, $5, false
+              $1, $2, $3, $4, $5, 0, $6
             )
-          `, [data.plant, t.machine_id, data.operator_id, outStartTime, finalDeviation || finalDescription]);
-        } else if (t.final_state === 'Funcional') {
+          `, [data.plant, cleanMachineId, data.operator_id, outStartTime, finalDeviation || finalDescription, taskId]);
+        } else if (cleanFinalState === 'Funcional') {
           // La máquina se arregló: Tomar la hora manual ingresada o la de fin de tarea
           let resolutionTime = taskEndOutTime;
           if (!resolutionTime) {
             try {
-              resolutionTime = new Date(`${data.task_date}T${t.end_time}:00-03:00`).toISOString();
+              resolutionTime = `${data.task_date}T${t.end_time}:00`;
             } catch (e) {
               resolutionTime = new Date().toISOString();
             }
           }
 
           // Buscar cuándo fue reportada la falla
-          const resMachine = await query(`SELECT start_time FROM machines_out_of_service WHERE machine_id = $1 AND is_resolved = false`, [t.machine_id]);
-          
-          await query(`UPDATE machines_out_of_service SET is_resolved = true, resolved_at = $2 WHERE machine_id = $1 AND is_resolved = false`, [t.machine_id, resolutionTime]);
-          
+          const resMachine = await query(`SELECT start_time FROM machines_out_of_service WHERE machine_id = $1 AND is_resolved = 0`, [cleanMachineId]);
+
+          await query(`
+            IF COL_LENGTH('machines_out_of_service', 'resolution_task_id') IS NULL
+            ALTER TABLE machines_out_of_service ADD resolution_task_id UNIQUEIDENTIFIER NULL;
+          `).catch(() => {});
+
+          await query(`
+            UPDATE machines_out_of_service 
+            SET is_resolved = 1, 
+                resolved_at = $2,
+                resolution_task_id = $3
+            WHERE machine_id = $1 AND is_resolved = 0
+          `, [cleanMachineId, resolutionTime, taskId]);
+
           if (resMachine.rows.length > 0) {
             const outStartTime = resMachine.rows[0].start_time;
-            
+
             const mc = machineConfigs[t.machine_id] || {};
             const resolutionStopTime = calculateProductiveDowntime(new Date(outStartTime), new Date(resolutionTime), mc.productive_start, mc.productive_end);
-            
+
             // Poner TODOS los datos de la parada en la tarea ACTUAL (la de reparación)
             await query(`
               UPDATE tasks 

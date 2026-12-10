@@ -1,0 +1,918 @@
+{
+  "RPMTO174": [
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "MANTENIMIENTO A REALIZAR  (SI=REALIZA LA TAREA / NO=NO REALIZA LA TAREA)"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "CONFORMADO Y CALIBRADO"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar ﬁltro agua dura, limpieza del mismo"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control estado y lubricaicon buje/rodaminetos torres conformado, calibrado, cabeza de turco"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control estado y lubricacion de cardanes ejes pasos conformado y calibrado‐solo m6 y m1"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Corroborar correcto funcionamiento del estractor de vapores"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control nivel aceite iso220 reductores paso conformado‐ salvo en m2 y m3"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control transmision por cadena, lubricar la misma, veriﬁcar estado piñones, ﬁjaciones‐ solo en m2 y m3"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control estado correa y poleas motores motrices . Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control de estado bulones registro cabeza de turco‐ remplazar de ser necesario"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Higiene del equipo, control estructural, Ante deformaciones o grietas notiﬁcar"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Controlar tuerca ejes, y sus roscas, notiﬁcar daños apreciables"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "SIERRA DE CORTE"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Frl, reposicion de lubricador, purga de condensado"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer rodamientos lineales, higiene de guia rodamiento, y lubricacion de la misma. ISO68"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer rodamientos lineales, lubricar los mismos con grasa de litio"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Inspeccion juego de bujes o porta rodamiento eje sierra. Lubricar el mismos"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar transmision de potencia al eje de la sierra, correa y polea. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer encoder, veriﬁcar su higiene, que no le entre soluble"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer encoder, veriﬁcar funcionamiento del cilindro neumatico, y libre giro de ruedas de contacto. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de carro con servo motores, veriﬁcar la correcta sujecion de conector potencia y resolver"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Si trabaja con ﬁnales de carrera, veriﬁcar el funcionamiento de los mismos, higiene interna de los mismos."
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "SI trabaja con sensores inductivos, veriﬁcar su ﬁjacion, y conductores. Estado general. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar fugas neumaticas, en conectores, mangueras o cilindros. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer rodamientos lineales, veriﬁcar el estado de los mismos, no deben tener juego excesivo, ni faltarle partes. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de tener ruedas de guias, veriﬁcar el correcto estado de sus rodamientos y ﬁjaciones. Lubricar de ser posible"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar transmision de potencia al eje de la sierra, correa y polea. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "CAMA DE SALIDA"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Frl, reposicion de lubricador, purga de condensado"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar fugas neumaticas, en conectores, mangueras o cilindros. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Control nivel de aciete reductor principal del acumulador, completar con iso 220 de ser necesario."
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Control y lubricacion crucetas o cardanes acumulador‐solo m1"
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Veriﬁcar ﬁjaciones de motores y sus transmisiones‐solo m1"
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Control y lubricaicon rodamientos rolos acumulador‐solo m1‐ veriﬁcar el libre giro de rolos locos"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Control de rodamientos rollera, notiﬁcar averias"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Control nivel aceite reductor rollera. Compeltar iso 220 de ser necesario"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "TABLEROS ELECTRICOS"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Veriﬁcar correcto estado, y ﬁjacion del trasnformador de salida rulo (inductacia HF)"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Higiene con dielectrico de tablero electrico valvular‐ descargar previamente‐ veriﬁcar ajuste de componentes de potencia"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "higiene aires acondicionado tableros electricos valvulares, y si tuviese en armario variadores‐ control de su correcto funcionamiento"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "control de fugas de ﬂuidos en el interior del tablero valvular"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Veriﬁcar el correcto cierre de todos los tableros electricos de la maquina. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "PORTA BOBINA HIDRAULICO"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Control de fugas en central hidraulica. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Veriﬁcar estructura, ﬁjacion al suelo, grietas o deformaciones notiﬁcar."
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "Solicitar al responsable, control de estado y concentracion de soluble de refrigeracion"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "control fugas circuito torre, intercambiador‐ notiﬁcar"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "control conductividad agua destilada refrigeracion HF‐ notiﬁcar desviacion‐ remplazar de superar los 50 µS/cm"
+    }
+  ],
+  "RPMTO175": [
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "MANTENIMIENTO A REALIZAR  (SI=REALIZA LA TAREA / NO=NO REALIZA LA TAREA)"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "CONFORMADO Y CALIBRADO"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar ﬁltro agua dura, limpieza del mismo"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control estado y lubricaicon buje/rodaminetos torres conformado, calibrado, cabeza de turco"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control estado y lubricacion de cardanes ejes pasos conformado y calibrado‐solo m6 y m1"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Corroborar correcto funcionamiento del estractor de vapores"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control nivel aceite iso220 reductores paso conformado‐ salvo en m2 y m3"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control transmision por cadena, lubricar la misma, veriﬁcar estado piñones, ﬁjaciones‐ solo en m2 y m3"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control estado correa y poleas motores motrices . Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control de estado bulones registro cabeza de turco‐ remplazar de ser necesario"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Higiene del equipo, control estructural, Ante deformaciones o grietas notiﬁcar"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Controlar tuerca ejes, y sus roscas, notiﬁcar daños apreciables"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "SIERRA DE CORTE"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Frl, reposicion de lubricador, purga de condensado"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer rodamientos lineales, higiene de guia rodamiento, y lubricacion de la misma. ISO68"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer rodamientos lineales, lubricar los mismos con grasa de litio"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Inspeccion juego de bujes o porta rodamiento eje sierra. Lubricar el mismos"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar transmision de potencia al eje de la sierra, correa y polea. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer encoder, veriﬁcar su higiene, que no le entre soluble"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer encoder, veriﬁcar funcionamiento del cilindro neumatico, y libre giro de ruedas de contacto. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de carro con servo motores, veriﬁcar la correcta sujecion de conector potencia y resolver"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Si trabaja con ﬁnales de carrera, veriﬁcar el funcionamiento de los mismos, higiene interna de los mismos. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "SI trabaja con sensores inductivos, veriﬁcar su ﬁjacion, y conductores. Estado general. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar fugas neumaticas, en conectores, mangueras o cilindros. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer rodamientos lineales, veriﬁcar el estado de los mismos, no deben tener juego excesivo, ni faltarle partes. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de tener ruedas de guias, veriﬁcar el correcto estado de sus rodamientos y ﬁjaciones. Lubricar de ser posible"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar transmision de potencia al eje de la sierra, correa y polea. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Si la sierra trabaja con ﬁnales de carrera, veriﬁcar el funcionamiento de los mismos, higiene interna de los mismos. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de carro con servo motores, veriﬁcar la correcta sujecion de conector potencia y resolver"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "CAMA DE SALIDA"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Frl, reposicion de lubricador, purga de condensado"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar fugas neumaticas, en conectores, mangueras o cilindros. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Si trabaja con ﬁnales de carrera, veriﬁcar el funcionamiento de los mismos, higiene interna de los mismos. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "SI trabaja con sensores inductivos, veriﬁcar su ﬁjacion, y conductores. Estado general. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Control nivel de aciete reductor principal del acumulador, completar con iso 220 de ser necesario."
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Control y lubricacion crucetas o cardanes acumulador‐solo m1"
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Veriﬁcar ﬁjaciones de motores y sus transmisiones‐solo m1"
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Control y lubricaicon rodamientos rolos acumulador‐solo m1‐ veriﬁcar el libre giro de rolos locos"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Control de rodamientos rollera, notiﬁcar averias"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Control nivel aceite reductor rollera. Compeltar iso 220 de ser necesario"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "TABLEROS ELECTRICOS"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Higiene con dielectrico de tablero electrico valvular‐ descargar previamente‐ veriﬁcar ajuste de componentes de potencia"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "higiene aires acondicionado tableros electricos valvulares, y si tuviese en armario variadores‐ control de su correcto funcionamiento"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "control de fugas de ﬂuidos en el interior del tablero valvular"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Veriﬁcar el correcto cierre de todos los tableros electricos de la maquina. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Veriﬁcar correcto estado, y ﬁjacion del trasnformador de salida rulo (inductacia HF)"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Higiene con aire comprimido tableros consola, acumulador, sierra, rollera, y demas auxiliares de la maquina"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "PORTA BOBINA HIDRAULICO"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Control de fugas en central hidraulica. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Veriﬁcar estructura, ﬁjacion al suelo, grietas o deformaciones notiﬁcar."
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Control de nivel aceite central hidraulica, completar de ser necesario‐ iso 68"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "Higiene de canaletas de drenaje"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "Control en marcha de bombas de refrigeracion, consumo de las tres fases deben ser igual y no superar la nominal del motor‐"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "control fugas circuito torre, intercambiador‐ notiﬁcar"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "control conductividad agua destilada refrigeracion HF‐ notiﬁcar desviacion‐ remplazar de superar los"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "50 µS/cm"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "Solicitar al responsable, control de estado y concentracion de soluble de refrigeracion"
+    }
+  ],
+  "RPMTO176": [
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "MANTENIMIENTO A REALIZAR  (SI=REALIZA LA TAREA / NO=NO REALIZA LA TAREA)"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "CONFORMADO Y CALIBRADO"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar ﬁltro agua dura, limpieza del mismo"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control estado y lubricaicon buje/rodaminetos torres conformado, calibrado, cabeza de turco"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control estado y lubricacion de cardanes ejes pasos conformado y calibrado‐solo m6 y m1"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Corroborar correcto funcionamiento del estractor de vapores"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control nivel aceite iso220 reductores paso conformado‐ salvo en m2 y m3"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control transmision por cadena, lubricar la misma, veriﬁcar estado piñones, ﬁjaciones‐ solo en m2 y m3"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control estado correa y poleas motores motrices . Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control de estado bulones registro cabeza de turco‐ remplazar de ser necesario"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Higiene del equipo, control estructural, Ante deformaciones o grietas notiﬁcar"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Controlar tuerca ejes, y sus roscas, notiﬁcar daños apreciables"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "SIERRA DE CORTE"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Frl, reposicion de lubricador, purga de condensado"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer rodamientos lineales, higiene de guia rodamiento, y lubricacion de la misma. ISO68"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer rodamientos lineales, lubricar los mismos con grasa de litio"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Inspeccion juego de bujes o porta rodamiento eje sierra. Lubricar el mismos"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar transmision de potencia al eje de la sierra, correa y polea. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer encoder, veriﬁcar su higiene, que no le entre soluble"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer encoder, veriﬁcar funcionamiento del cilindro neumatico, y libre giro de ruedas de contacto. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de carro con servo motores, veriﬁcar la correcta sujecion de conector potencia y resolver"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Si trabaja con ﬁnales de carrera, veriﬁcar el funcionamiento de los mismos, higiene interna de los mismos. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "SI trabaja con sensores inductivos, veriﬁcar su ﬁjacion, y conductores. Estado general. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar fugas neumaticas, en conectores, mangueras o cilindros. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer rodamientos lineales, veriﬁcar el estado de los mismos, no deben tener juego excesivo, ni faltarle partes. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de tener ruedas de guias, veriﬁcar el correcto estado de sus rodamientos y ﬁjaciones. Lubricar de ser posible"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar transmision de potencia al eje de la sierra, correa y polea. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Si la sierra trabaja con ﬁnales de carrera, veriﬁcar el funcionamiento de los mismos, higiene interna de los mismos. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de carro con servo motores, veriﬁcar la correcta sujecion de conector potencia y resolver"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "CAMA DE SALIDA"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Frl, reposicion de lubricador, purga de condensado"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar fugas neumaticas, en conectores, mangueras o cilindros. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Si trabaja con ﬁnales de carrera, veriﬁcar el funcionamiento de los mismos, higiene interna de los mismos. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "SI trabaja con sensores inductivos, veriﬁcar su ﬁjacion, y conductores. Estado general. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Control nivel de aciete reductor principal del acumulador, completar con iso 220 de ser necesario."
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Control y lubricacion crucetas o cardanes acumulador‐solo m1"
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Veriﬁcar ﬁjaciones de motores y sus transmisiones‐solo m1"
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Control y lubricaicon rodamientos rolos acumulador‐solo m1‐ veriﬁcar el libre giro de rolos locos"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Control de rodamientos rollera, notiﬁcar averias"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Control nivel aceite reductor rollera. Compeltar iso 220 de ser necesario"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "TABLEROS ELECTRICOS"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Higiene con dielectrico de tablero electrico valvular‐ descargar previamente‐ veriﬁcar ajuste de componentes de potencia. Ajuste bornera"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "higiene aires acondicionado tableros electricos valvulares, y si tuviese en armario variadores‐ control de su correcto funcionamiento"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "control de fugas de ﬂuidos en el interior del tablero valvular"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Veriﬁcar el correcto cierre de todos los tableros electricos de la maquina. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Ajuste borneras motores, todos. Conformado, acumulador, rollera, hidraulico, sierra de corte, extractor, bombas, etc"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Veriﬁcar correcto estado, y ﬁjacion del trasnformador de salida rulo (inductacia HF)"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Higiene con aire comprimido tableros consola, acumulador, sierra, rollera, y demas auxiliares de la maquina. Ajuste bornera"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "PORTA BOBINA HIDRAULICO"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Control de fugas en central hidraulica. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Veriﬁcar estructura, ﬁjacion al suelo, grietas o deformaciones notiﬁcar."
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Control de nivel aceite central hidraulica, completar de ser necesario‐ iso 68"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "control fugas circuito torre, intercambiador‐ notiﬁcar"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "control conductividad agua destilada refrigeracion HF‐ notiﬁcar desviacion‐ remplazar de superar los"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "50 µS/cm"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "Higiene de canaletas de drenaje"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "Solicitar al responsable, control de estado y concentracion de soluble de refrigeracion"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "Control en marcha de bombas de refrigeracion, consumo de las tres fases deben ser igual y no superar la nominal del motor‐"
+    }
+  ],
+  "RPMTO177": [
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "MANTENIMIENTO A REALIZAR  (SI=REALIZA LA TAREA / NO=NO REALIZA LA TAREA)"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "CONFORMADO Y CALIBRADO"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar ﬁltro agua dura, limpieza del mismo"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control estado y lubricaicon buje/rodaminetos torres conformado, calibrado, cabeza de turco"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control estado y lubricacion de cardanes ejes pasos conformado y calibrado‐solo m6 y m1"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Corroborar correcto funcionamiento del estractor de vapores"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control nivel aceite iso220 reductores paso conformado‐ salvo en m2 y m3"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control transmision por cadena, lubricar la misma, veriﬁcar estado piñones, ﬁjaciones‐ solo en m2 y m3"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control estado correa y poleas motores motrices . Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Control de estado bulones registro cabeza de turco‐ remplazar de ser necesario"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Higiene del equipo, control estructural, Ante deformaciones o grietas notiﬁcar"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Controlar tuerca ejes, y sus roscas, notiﬁcar daños apreciables"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "SIERRA DE CORTE"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "FRL, reposicion de lubricador, purga de condensado"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer rodamientos lineales, higiene de guia rodamiento, y lubricacion de la misma. ISO68"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer rodamientos lineales, lubricar los mismos con grasa de litio"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Inspeccion juego de bujes o porta rodamiento eje sierra. Lubricar el mismos"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar transmision de potencia al eje de la sierra, correa y polea. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer encoder, veriﬁcar su higiene, que no le entre soluble"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer encoder, veriﬁcar funcionamiento del cilindro neumatico, y libre giro de ruedas de contacto. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de carro con servo motores, veriﬁcar la correcta sujecion de conector potencia y resolver"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Si trabaja con ﬁnales de carrera, veriﬁcar el funcionamiento de los mismos, higiene interna de los mismos."
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "SI trabaja con sensores inductivos, veriﬁcar su ﬁjacion, y conductores. Estado general. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar fugas neumaticas, en conectores, mangueras o cilindros. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de poseer rodamientos lineales, veriﬁcar el estado de los mismos, no deben tener juego excesivo, ni faltarle partes. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de tener ruedas de guias, veriﬁcar el correcto estado de sus rodamientos y ﬁjaciones. Lubricar de ser posible"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar transmision de potencia al eje de la sierra, correa y polea. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Si la sierra trabaja con ﬁnales de carrera, veriﬁcar el funcionamiento de los mismos, higiene interna de los mismos. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "En caso de carro con servo motores, veriﬁcar la correcta sujecion de conector potencia y resolver"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "CAMA DE SALIDA"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Frl, reposicion de lubricador, purga de condensado"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Veriﬁcar fugas neumaticas, en conectores, mangueras o cilindros. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Si trabaja con ﬁnales de carrera, veriﬁcar el funcionamiento de los mismos, higiene interna de los mismos."
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "CONFORMADO Y CALIBRADO",
+      "descripcion": "SI trabaja con sensores inductivos, veriﬁcar su ﬁjacion, y conductores. Estado general. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Control y lubricacion crucetas o cardanes acumulador‐solo m1"
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Veriﬁcar ﬁjaciones de motores y sus transmisiones‐solo m1"
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Control y lubricaicon rodamientos rolos acumulador‐solo m1‐ veriﬁcar el libre giro de rolos locos"
+    },
+    {
+      "seccion": "ACUMULADOR",
+      "descripcion": "Cambio de aceite reductor principal del acumulador"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Control de rodamientos rollera, notiﬁcar averias"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Cambio de aceite reductor rollera."
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "TABLEROS ELECTRICOS"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Higiene con dielectrico de tablero electrico valvular‐ descargar previamente‐ veriﬁcar ajuste de componentes de potencia. Ajuste bornera"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "higiene aires acondicionado tableros electricos valvulares, y si tuviese en armario variadores‐ control de su correcto funcionamiento"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "control de fugas de ﬂuidos en el interior del tablero valvular"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Veriﬁcar el correcto cierre de todos los tableros electricos de la maquina. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Ajuste borneras motores, todos. Conformado, acumulador, rollera, hidraulico, sierra de corte, extractor, bombas, etc"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Veriﬁcar correcto estado, y ﬁjacion del trasnformador de salida rulo (inductacia HF)"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Higiene con aire comprimido tableros consola, acumulador, sierra, rollera, y demas auxiliares de la maquina. Ajuste bornera"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Solicitar al responsable, analisis y mto al transformador de MT"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "PORTA BOBINA HIDRAULICO"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Cambio de ﬁltro central hidraulica"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Control de fugas en central hidraulica. Notiﬁcar desviaciones"
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Veriﬁcar estructura, ﬁjacion al suelo, grietas o deformaciones notiﬁcar."
+    },
+    {
+      "seccion": "ROLLERA",
+      "descripcion": "Cambio de aceite central hidraulica"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "Higiene de canaletas de drenaje"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "Control en marcha de bombas de refrigeracion, consumo de las tres fases deben ser igual y no superar la nominal del motor‐"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "Solicitar al responsable, control de estado y concentracion de soluble de refrigeracion"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "higiene interna del intercambiador de calor valvular. Cambio de sellos"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "higiene interna del intercambiador de calor de soluble refrigerante"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "control fugas circuito torre, intercambiador‐ notiﬁcar"
+    },
+    {
+      "seccion": "REFRIGERACION",
+      "descripcion": "control conductividad agua destilada refrigeracion HF‐ notiﬁcar desviacion‐ remplazar de superar los 50 µS/cm"
+    }
+  ]
+}

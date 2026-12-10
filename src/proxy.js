@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { verifyToken } from './lib/auth';
 
 // Rutas API que requieren estar logueado
-const protectedApiRoutes = ['/api/tareas', '/api/admin', '/api/machines', '/api/operarios', '/api/sync-sheets', '/api/data'];
+const protectedApiRoutes = ['/api/tareas', '/api/admin', '/api/machines', '/api/operarios', '/api/sync-sheets', '/api/data', '/api/mantenimiento', '/api/rpmto001'];
 
 export async function proxy(request) {
   const { pathname } = request.nextUrl;

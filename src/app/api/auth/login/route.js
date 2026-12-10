@@ -3,18 +3,22 @@ import { query } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import { signToken } from '@/lib/auth';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(request) {
   try {
     const { username, password } = await request.json();
 
-    if (!username || !password) {
+    const cleanUsername = (username || '').trim();
+
+    if (!cleanUsername || !password) {
       return NextResponse.json({ error: 'Faltan credenciales' }, { status: 400 });
     }
 
     let userPayload = null;
 
     // Buscar en la base de datos
-    const result = await query('SELECT id, username, password_hash, full_name, role, plant, is_active FROM users WHERE username = $1', [username]);
+    const result = await query('SELECT id, username, password_hash, full_name, role, plant, is_active FROM users WHERE username = $1', [cleanUsername]);
 
     if (result.rows.length === 0) {
       return NextResponse.json({ error: 'Usuario o contraseña incorrectos' }, { status: 401 });
@@ -48,7 +52,7 @@ export async function POST(request) {
     // Set HttpOnly Cookie
     response.cookies.set('mantenimiento_token', token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: process.env.COOKIE_SECURE === 'true',
       sameSite: 'lax',
       path: '/',
       maxAge: 60 * 60 * 12 // 12 hours

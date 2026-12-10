@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 
+export const dynamic = 'force-dynamic';
+
 export async function PUT(request, { params }) {
   try {
     const { id } = await params;
@@ -29,6 +31,32 @@ export async function PUT(request, { params }) {
     if (error.code === '23505') {
       return NextResponse.json({ error: 'Ese nombre de usuario ya existe' }, { status: 409 });
     }
+    return NextResponse.json({ error: 'Error interno del servidor' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request, { params }) {
+  try {
+    const { id } = await params;
+
+    // Verificar que el usuario existe antes de eliminar
+    const checkRes = await query(`SELECT id, role FROM users WHERE id = $1`, [id]);
+    if (checkRes.rows.length === 0) {
+      return NextResponse.json({ error: 'Usuario no encontrado' }, { status: 404 });
+    }
+
+    // No permitir eliminar al último admin
+    const adminCount = await query(`SELECT COUNT(*) as cnt FROM users WHERE role = 'admin'`);
+    const isAdmin = checkRes.rows[0].role === 'admin';
+    if (isAdmin && parseInt(adminCount.rows[0].cnt, 10) <= 1) {
+      return NextResponse.json({ error: 'No se puede eliminar el único usuario administrador del sistema' }, { status: 400 });
+    }
+
+    await query(`DELETE FROM users WHERE id = $1`, [id]);
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting user:', error);
     return NextResponse.json({ error: 'Error interno del servidor' }, { status: 500 });
   }
 }

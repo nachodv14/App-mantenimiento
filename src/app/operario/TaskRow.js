@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from "react";
+import { getPreventivoOptionsForOperario, isMachineInCatalogo } from "@/lib/mantenimientoCatalogo";
 
 const optH = ["", ...Array.from({ length: 24 }).map((_, i) => String(i).padStart(2, '0'))];
 const optM = ["", "00", "10", "20", "30", "40", "50"];
 
-export default function TaskRow({ index, task, updateTask, removeTask, options, plant, operariosList, currentOperator, turnoSeleccionado, shiftConfigs }) {
+export default function TaskRow({ index, task, updateTask, removeTask, options, plant, operariosList, currentOperator, turnoSeleccionado, shiftConfigs, onOpenChecklist }) {
   const isMaquina = task.record_type === 'Mantenimiento de máquina (OT)';
   const isEdilicio = task.record_type === 'Mantenimiento edilicio / varios';
   const isAusentismo = task.record_type === 'Ausentismo / no productivo';
@@ -21,8 +22,53 @@ export default function TaskRow({ index, task, updateTask, removeTask, options, 
     }
   }, [task.machine_id, plant, options.machines, selectedSector]);
 
+  const handleRecordTypeChange = (newType) => {
+    const isNowMaquina = newType === 'Mantenimiento de máquina (OT)';
+    if (!isNowMaquina) {
+      // Limpiar máquina y campos específicos de máquina al cambiar a edilicio o ausentismo
+      updateTask(index, {
+        ...task,
+        record_type: newType,
+        machine_id: '',
+        nature: '',
+        deviation: '',
+        affects_availability: false,
+        stop_time_minutes: null,
+        start_out_date: '',
+        start_out_h: '',
+        start_out_m: '00',
+        end_out_date: '',
+        end_out_h: '',
+        end_out_m: '00',
+        final_state: 'Funcional',
+        affected_lines: []
+      });
+      setSelectedSector("");
+    } else {
+      updateTask(index, {
+        ...task,
+        record_type: newType,
+        category: ''
+      });
+    }
+  };
+
   const handleChange = (field, value) => {
     updateTask(index, { ...task, [field]: value });
+  };
+
+  const handleNatureChange = (newNature) => {
+    const isPrev = newNature.toLowerCase().includes('preventiv') && !newNature.toLowerCase().includes('condicional');
+    updateTask(index, {
+      ...task,
+      nature: newNature,
+      checklist_completed: isPrev ? false : true,
+      checklist_data: isPrev ? null : undefined
+    });
+
+    if (isPrev && task.machine_id && onOpenChecklist) {
+      onOpenChecklist(index, { ...task, nature: newNature });
+    }
   };
 
   const handleCompanionChange = (compIndex, value) => {
@@ -222,21 +268,95 @@ export default function TaskRow({ index, task, updateTask, removeTask, options, 
   };
 
   // Sectores de las máquinas de esta planta
-  const plantSectors = [...new Set(options.machines.filter(m => m.sector).map(m => m.sector))].sort();
+  const machines = Array.isArray(options?.machines) ? options.machines : [];
+  const recordTypes = Array.isArray(options?.recordTypes) ? options.recordTypes : [];
+  const natureTypes = Array.isArray(options?.natureTypes) ? options.natureTypes : [];
+  const buildingCategories = Array.isArray(options?.buildingCategories) ? options.buildingCategories : [];
+  const absenceReasons = Array.isArray(options?.absenceReasons) ? options.absenceReasons : [];
+
+  const pilarCategoriesNorm = [
+    'tareas administrativas',
+    'colaboracion con operaciones',
+    'supervision a terceros y/o asistencia',
+    'contacto con proveedores',
+    'reparaciones a transporte sgv',
+    'reparaciones a transporte terciarizado',
+    'retiro a comprar insumos/repuestos'
+  ];
+
+  const currentPlant = (plant || '').trim().toUpperCase();
+  const isPilar = currentPlant === 'PIL' || currentPlant === 'PILAR';
+  const isSanLuis = currentPlant === 'SL1' || currentPlant === 'SL2';
+
+  const norm = (str) => (str || '').normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+
+  const filteredBuildingCategories = buildingCategories.filter(c => {
+    const cNorm = norm(c);
+    if (cNorm === 'asistencia a comercio' && !isSanLuis) {
+      return false;
+    }
+    if (pilarCategoriesNorm.includes(cNorm) && !isPilar) {
+      return false;
+    }
+    return true;
+  });
+
+  const plantSectors = [...new Set(machines.filter(m => m.sector).map(m => m.sector))].sort();
 
   const visibleMachines = (selectedSector
-    ? options.machines.filter(m => m.sector === selectedSector)
-    : [...options.machines]).sort((a, b) => a.name.localeCompare(b.name));
+    ? machines.filter(m => m.sector === selectedSector)
+    : [...machines]).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
-  const selectedMachineObj = options.machines.find(m => m.id === task.machine_id);
+  const dbProgramas = options.programasCatalogo || [];
+  const selectedMachineObj = machines.find(m => m.id === task.machine_id);
+
+  // Helper para obtener preventivos configurados para la máquina (DB Admin prioridad, luego Catálogo)
+  const getMachinePreventivoOptions = (machObj) => {
+    if (!machObj) return [];
+    const mName = machObj.name || '';
+    const mCod = mName.split(' ')[0] || '';
+    const normCod = mCod.trim().toUpperCase();
+    const normNom = mName.trim().toUpperCase();
+
+    const dbProgs = dbProgramas.filter(p => {
+      if (p.tipo_mantenimiento?.toUpperCase() !== 'PREVENTIVO') return false;
+      const pCod = (p.codigo_maquina || '').trim().toUpperCase();
+      if (normCod && pCod === normCod) return true;
+      if (normNom && (normNom === pCod || normNom.startsWith(pCod + ' ') || normNom.startsWith(pCod + '-'))) return true;
+      return false;
+    });
+
+    if (dbProgs.length > 0) {
+      return dbProgs.map(p => {
+        if (p.nombre_tarea) {
+          return `Preventivo - ${p.nombre_tarea} (${p.nro_registro})`;
+        }
+        const frecLabel = p.frecuencia.charAt(0).toUpperCase() + p.frecuencia.slice(1).toLowerCase();
+        return `Preventivo ${frecLabel} (${p.nro_registro})`;
+      });
+    }
+
+    if (isMachineInCatalogo(mName)) {
+      return getPreventivoOptionsForOperario(mName);
+    }
+
+    return [];
+  };
+
   const isDruidsRAM = plant?.trim().toUpperCase() === 'RAM' && selectedMachineObj && selectedMachineObj.name?.toUpperCase().replace(/\s/g, '').includes('DRUIDS01');
 
   const handleMachineChange = (val) => {
     handleChange('machine_id', val);
     if (val) {
-      const mach = options.machines.find(m => m.id === val);
+      const mach = machines.find(m => m.id === val);
       if (mach && mach.sector) {
         setSelectedSector(mach.sector);
+      }
+      const prevOpts = getMachinePreventivoOptions(mach);
+      if (prevOpts.length > 0 && task.nature && task.nature.toLowerCase().includes('preventiv')) {
+        if (!task.nature.toLowerCase().includes('condicional') && !prevOpts.includes(task.nature)) {
+          handleChange('nature', '');
+        }
       }
     }
   };
@@ -305,10 +425,10 @@ export default function TaskRow({ index, task, updateTask, removeTask, options, 
           required
           style={{ width: '100%', padding: '0.6rem', borderColor: 'var(--border)', fontSize: '1rem', borderRadius: '4px' }}
           value={task.record_type || ""}
-          onChange={(e) => handleChange('record_type', e.target.value)}
+          onChange={(e) => handleRecordTypeChange(e.target.value)}
         >
           <option value="">Seleccione...</option>
-          {options.recordTypes.map(t => <option key={t} value={t}>{t}</option>)}
+          {recordTypes.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
       </div>
 
@@ -373,7 +493,7 @@ export default function TaskRow({ index, task, updateTask, removeTask, options, 
         {(task.companions || []).length > 0 && (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '1rem' }}>
             {(task.companions || []).map((comp, cIdx) => (
-              <select key={cIdx} value={comp} onChange={(e) => handleCompanionChange(cIdx, e.target.value)}>
+              <select key={`comp_sel_${index}_${cIdx}`} value={comp} onChange={(e) => handleCompanionChange(cIdx, e.target.value)}>
                 <option value="">Seleccione compañero...</option>
                 {operariosList.filter(o => o.id !== currentOperator && (!(task.companions || []).includes(o.id) || o.id === comp)).map(o => (
                   <option key={o.id} value={o.id}>{o.full_name}</option>
@@ -418,12 +538,106 @@ export default function TaskRow({ index, task, updateTask, removeTask, options, 
             </h5>
 
             <div className="form-group" style={{ marginTop: '1rem' }}>
-              <label>Naturaleza del mantenimiento</label>
-              <select required value={task.nature || ""} onChange={(e) => handleChange('nature', e.target.value)}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                <label style={{ margin: 0, fontWeight: 600 }}>Naturaleza del mantenimiento</label>
+                {selectedMachineObj && (getMachinePreventivoOptions(selectedMachineObj).length > 0) && (
+                  <span style={{ fontSize: '0.78rem', color: '#0369a1', background: '#e0f2fe', padding: '0.15rem 0.45rem', borderRadius: '4px', fontWeight: 600 }}>
+                    🛠️ Preventivos asignados
+                  </span>
+                )}
+              </div>
+              <select required value={task.nature || ""} onChange={(e) => handleNatureChange(e.target.value)}>
                 <option value="">Seleccione...</option>
-                {options.natureTypes.map(n => <option key={n} value={n}>{n}</option>)}
+                {(() => {
+                  const machinePreventivos = selectedMachineObj ? getMachinePreventivoOptions(selectedMachineObj) : [];
+
+                  if (machinePreventivos.length > 0) {
+                    const nonPreventive = natureTypes.filter(n => {
+                      const nLow = n.toLowerCase();
+                      if (nLow.includes('condicional')) return false;
+                      return !nLow.includes('preventiv');
+                    });
+                    return (
+                      <>
+                        <optgroup label="🛠️ Preventivos asignados a este equipo">
+                          {machinePreventivos.map(p => (
+                            <option key={p} value={p}>{p}</option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="📋 Otras naturalezas de trabajo">
+                          <option value="Preventivo condicional">Preventivo condicional</option>
+                          {nonPreventive.map(n => (
+                            <option key={n} value={n}>{n}</option>
+                          ))}
+                        </optgroup>
+                      </>
+                    );
+                  }
+
+                  // Default para máquinas sin plan específico
+                  return natureTypes.map(n => <option key={n} value={n}>{n}</option>);
+                })()}
               </select>
             </div>
+
+            {/* Acceso y estado del Checklist Preventivo */}
+            {(() => {
+              const natureLower = (task.nature || '').toLowerCase();
+              const isPreventivo = natureLower.includes('preventiv') && !natureLower.includes('condicional');
+              if (!isPreventivo || !task.machine_id) return null;
+
+              const isCompleted = !!task.checklist_completed;
+
+              return (
+                <div style={{
+                  marginBottom: '1rem',
+                  padding: '0.85rem 1rem',
+                  borderRadius: '6px',
+                  border: isCompleted ? '1px solid #86efac' : '1px solid #fca5a5',
+                  background: isCompleted ? '#f0fdf4' : '#fef2f2',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.75rem'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                    <span style={{ fontSize: '1.3rem' }}>{isCompleted ? '✅' : '⚠️'}</span>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.92rem', color: isCompleted ? '#166534' : '#991b1b' }}>
+                        {isCompleted ? 'Checklist de Preventivo Completado (100%)' : 'Checklist de Preventivo Pendiente (Obligatorio)'}
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: isCompleted ? '#15803d' : '#b91c1c' }}>
+                        {isCompleted 
+                          ? (task.checklist_data?.horometro_valor ? `Horómetro registrado: ${task.checklist_data.horometro_valor} hs` : 'Todas las tareas verificadas y firmadas digitalmente.')
+                          : 'Debe abrir el checklist y completar el 100% de las tareas para poder guardar.'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenChecklist && onOpenChecklist(index, task)}
+                    style={{
+                      background: isCompleted ? '#15803d' : '#dc2626',
+                      color: '#ffffff',
+                      border: 'none',
+                      padding: '0.45rem 0.9rem',
+                      borderRadius: '6px',
+                      fontSize: '0.85rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      boxShadow: '0 1px 2px rgba(0,0,0,0.1)'
+                    }}
+                  >
+                    <span>📋</span> {isCompleted ? 'Ver / Modificar Checklist' : 'Completar Checklist Ahora'}
+                  </button>
+                </div>
+              );
+            })()}
 
             {(() => {
               const natureLower = (task.nature || '').toLowerCase();
@@ -592,7 +806,7 @@ export default function TaskRow({ index, task, updateTask, removeTask, options, 
           <label style={{ color: '#15803d', fontWeight: 700, display: 'block', marginBottom: '0.5rem', fontSize: '1.05rem' }}>Categoría edilicio / varios</label>
           <select required style={{ width: '100%', padding: '0.6rem', borderColor: 'var(--border)', fontSize: '1rem', borderRadius: '4px' }} value={task.category || ""} onChange={(e) => handleChange('category', e.target.value)}>
             <option value="">Seleccione categoría...</option>
-            {options.buildingCategories.map(c => <option key={c} value={c}>{c}</option>)}
+            {filteredBuildingCategories.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
       )}
@@ -602,7 +816,7 @@ export default function TaskRow({ index, task, updateTask, removeTask, options, 
           <label style={{ color: '#be123c', fontWeight: 700, display: 'block', marginBottom: '0.5rem', fontSize: '1.05rem' }}>Motivo ausentismo / no productivo</label>
           <select required style={{ width: '100%', padding: '0.6rem', borderColor: 'var(--border)', fontSize: '1rem', borderRadius: '4px' }} value={task.category || ""} onChange={(e) => handleChange('category', e.target.value)}>
             <option value="">Seleccione motivo...</option>
-            {options.absenceReasons.map(a => <option key={a} value={a}>{a}</option>)}
+            {absenceReasons.map(a => <option key={a} value={a}>{a}</option>)}
           </select>
         </div>
       )}

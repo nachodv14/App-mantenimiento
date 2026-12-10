@@ -1,0 +1,11 @@
+correcciones a realizar app:
+VISTA OPERARIO
+- en la sección "Tus tareas del día" no muestra el rango horario de la tarea
+
+
+
+
+VISTA SUPERVISOR:
+- en la sección "Tareas Pendientes", en cada tarea no muestra el rango horario de duración
+- no se acomoda a la pantalla cuando abris una tarea para "Editarla"
+- ponerle bien los colores a los indicadores (definir umbrales)

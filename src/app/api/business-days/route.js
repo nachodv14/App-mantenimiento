@@ -5,14 +5,17 @@ export const dynamic = 'force-dynamic';
 
 async function initTable() {
   await query(`
-    CREATE TABLE IF NOT EXISTS monthly_business_days (
-      id SERIAL PRIMARY KEY,
-      plant VARCHAR(50) NOT NULL,
-      year_month VARCHAR(7) NOT NULL,
-      business_days INT NOT NULL DEFAULT 20,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      UNIQUE(plant, year_month)
-    );
+    IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'monthly_business_days')
+    BEGIN
+      CREATE TABLE monthly_business_days (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        plant NVARCHAR(50) NOT NULL,
+        year_month NVARCHAR(7) NOT NULL,
+        business_days INT NOT NULL DEFAULT 20,
+        updated_at DATETIME2 DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT UQ_monthly_business_days_plant_ym UNIQUE(plant, year_month)
+      );
+    END
   `);
 }
 
@@ -81,10 +84,10 @@ export async function POST(request) {
     }
 
     await query(`
-      INSERT INTO monthly_business_days (plant, year_month, business_days, updated_at)
-      VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
-      ON CONFLICT (plant, year_month)
-      DO UPDATE SET business_days = EXCLUDED.business_days, updated_at = CURRENT_TIMESTAMP;
+      IF EXISTS (SELECT 1 FROM monthly_business_days WHERE plant = $1 AND year_month = $2)
+        UPDATE monthly_business_days SET business_days = $3, updated_at = CURRENT_TIMESTAMP WHERE plant = $1 AND year_month = $2
+      ELSE
+        INSERT INTO monthly_business_days (plant, year_month, business_days, updated_at) VALUES ($1, $2, $3, CURRENT_TIMESTAMP);
     `, [plant, yearMonth, numDays]);
 
     return NextResponse.json({ success: true, message: 'Días hábiles guardados correctamente', business_days: numDays });

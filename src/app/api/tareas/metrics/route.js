@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { initMantenimientoTables } from '@/lib/mantenimiento_db';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,93 @@ function getDefaultBusinessDays(yearMonthStr) {
     if (dayOfWeek !== 0 && dayOfWeek !== 6) count++;
   }
   return count;
+}
+
+function timeToMins(str) {
+  if (!str) return -1;
+  const [h, m] = str.split(':').map(Number);
+  if (isNaN(h) || isNaN(m)) return -1;
+  return h * 60 + m;
+}
+
+function calculateProductiveDowntime(faultStart, faultEnd, prodStartStr, prodEndStr) {
+  if (!prodStartStr || !prodEndStr) return 0;
+  if (!faultStart || !faultEnd) return 0;
+  const dStart = faultStart instanceof Date ? faultStart : new Date(faultStart);
+  const dEnd = faultEnd instanceof Date ? faultEnd : new Date(faultEnd);
+  if (isNaN(dStart.getTime()) || isNaN(dEnd.getTime())) return 0;
+  if (dStart >= dEnd) return 0;
+
+  const ps = timeToMins(prodStartStr);
+  const pe = timeToMins(prodEndStr);
+  if (ps < 0 || pe < 0) return 0;
+
+  const prodSegments = (ps <= pe) ? [[ps, pe]] : [[0, pe], [ps, 1440]];
+
+  // Las fechas almacenadas en SQL Server reflejan el horario de Argentina.
+  // getUTCHours() y getUTCMinutes() proporcionan exactamente la hora de la jornada sin desfasaje.
+  const getMidnightUTC = (d) => {
+    const copy = new Date(d.getTime());
+    copy.setUTCHours(24, 0, 0, 0);
+    return copy;
+  };
+
+  const getMinsUTC = (d) => {
+    return d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60;
+  };
+
+  let totalDowntime = 0;
+  let currentStart = new Date(dStart.getTime());
+
+  while (currentStart < dEnd) {
+    let currentDayEnd = getMidnightUTC(currentStart);
+    let currentSegmentEnd = currentDayEnd < dEnd ? currentDayEnd : dEnd;
+
+    const startMins = getMinsUTC(currentStart);
+    const endMins = getMinsUTC(currentSegmentEnd);
+    const actualEndMins = (endMins === 0 && currentSegmentEnd > currentStart) ? 1440 : endMins;
+
+    for (const [pStart, pEnd] of prodSegments) {
+      const overlapStart = Math.max(startMins, pStart);
+      const overlapEnd = Math.min(actualEndMins, pEnd);
+      if (overlapStart < overlapEnd) {
+        totalDowntime += (overlapEnd - overlapStart);
+      }
+    }
+    currentStart = currentDayEnd;
+  }
+  return Math.round(totalDowntime);
+}
+
+function mergeIntervals(rawIntervals) {
+  if (!rawIntervals || rawIntervals.length === 0) return [];
+  const valid = rawIntervals
+    .filter(i => i.start && i.end && i.start < i.end)
+    .map(i => ({
+      start: i.start instanceof Date ? i.start : new Date(i.start),
+      end: i.end instanceof Date ? i.end : new Date(i.end),
+      taskId: i.taskId
+    }))
+    .filter(i => !isNaN(i.start.getTime()) && !isNaN(i.end.getTime()) && i.start < i.end)
+    .sort((a, b) => a.start - b.start);
+
+  if (valid.length === 0) return [];
+
+  const merged = [{ start: valid[0].start, end: valid[0].end, taskIds: [valid[0].taskId] }];
+  for (let i = 1; i < valid.length; i++) {
+    const current = valid[i];
+    const prev = merged[merged.length - 1];
+
+    if (current.start <= prev.end) {
+      if (current.end > prev.end) {
+        prev.end = current.end;
+      }
+      if (current.taskId) prev.taskIds.push(current.taskId);
+    } else {
+      merged.push({ start: current.start, end: current.end, taskIds: [current.taskId] });
+    }
+  }
+  return merged;
 }
 
 function getDailyProductiveHours(startStr, endStr) {
@@ -90,67 +178,177 @@ export async function GET(request) {
     const lastDayOfMonth = new Date(parseInt(toY, 10), parseInt(toM, 10), 0).getDate();
     const endDateStr = `${toY}-${toM}-${String(lastDayOfMonth).padStart(2, '0')}`;
 
-    // 2. Obtener todas las máquinas activas de la planta
+    // Límites del período para recortar paradas que cruzan meses
+    const periodStartDate = new Date(`${startDateStr}T00:00:00.000Z`);
+    const periodEndDate = new Date(`${endDateStr}T23:59:59.999Z`);
+
+    // 2. Obtener todas las máquinas activas de la planta (o de Comercio asociadas si es SL1 o SL2)
+    const COMERCIO_CODES_SL1 = ['R39', 'R40', 'R43', 'R44', 'S09', 'S14'];
+    const COMERCIO_CODES_SL2 = ['P12', 'Q03', 'Q07', 'G09', 'X103', 'X30', 'X53', 'X58', 'X54'];
+
+    let machWhere = 'plant = $1 AND is_active = 1';
+    let machParams = [plant];
+    if (plant === 'SL2') {
+      machWhere = `(plant = 'SL2' OR (plant = 'SL1' AND (${COMERCIO_CODES_SL2.map(c => `UPPER(name) LIKE '%${c}%'`).join(' OR ')}))) AND is_active = 1`;
+      machParams = [];
+    }
+
     const machinesRes = await query(
-      `SELECT id, name, sector, productive_start, productive_end 
+      `SELECT id, name, sector, productive_start, productive_end, plant 
        FROM machines 
-       WHERE plant = $1 AND is_active = true 
+       WHERE ${machWhere} 
        ORDER BY name ASC`,
-      [plant]
+      machParams
     );
     const machines = machinesRes.rows;
 
     // 3. Obtener paradas e intervenciones de máquinas (Approved tasks)
-    // Se filtran estrictamente las intervenciones correctivas / por falla
-    const machineDowntimeRes = await query(
+    // Se unifican intervalos superpuestos para evitar duplicar paradas entre operarios simultáneos
+    let tasksWhere = `t.status = 'APPROVED' AND t.task_date >= $2 AND t.task_date <= $3 AND t.machine_id IS NOT NULL`;
+    if (plant === 'ALL') {
+      // sin filtro de planta
+    } else if (plant === 'SL2') {
+      tasksWhere += ` AND (t.plant = 'SL2' OR (t.plant = 'SL1' AND (${COMERCIO_CODES_SL2.map(c => `UPPER(m.name) LIKE '%${c}%'`).join(' OR ')})))`;
+    } else {
+      tasksWhere += ` AND t.plant = $1`;
+    }
+
+    const tasksRes = await query(
       `SELECT 
+         t.id,
          t.machine_id,
-         COUNT(t.id)::int as total_interventions,
-         COUNT(CASE WHEN (
-           (LOWER(COALESCE(t.nature, '')) LIKE '%falla%' OR LOWER(COALESCE(t.task_type, '')) LIKE '%correctiv%')
-           AND LOWER(COALESCE(t.nature, '')) NOT LIKE '%preventiv%'
-           AND LOWER(COALESCE(t.task_type, '')) NOT LIKE '%ausentismo%'
-         ) THEN 1 END)::int as failure_interventions,
-         COALESCE(SUM(CASE WHEN (
-           (LOWER(COALESCE(t.nature, '')) LIKE '%falla%' OR LOWER(COALESCE(t.task_type, '')) LIKE '%correctiv%')
-           AND LOWER(COALESCE(t.nature, '')) NOT LIKE '%preventiv%'
-           AND LOWER(COALESCE(t.task_type, '')) NOT LIKE '%ausentismo%'
-         ) THEN COALESCE(NULLIF(t.stop_time_minutes, 0), t.total_time_minutes, 0) ELSE 0 END), 0)::int as failure_stop_minutes,
-         COALESCE(SUM(t.stop_time_minutes), 0)::int as total_stop_minutes,
-         COALESCE(SUM(t.total_time_minutes), 0)::int as total_work_minutes
+         t.task_date,
+         t.start_out_time,
+         t.end_out_time,
+         t.stop_time_minutes,
+         t.total_time_minutes,
+         t.nature,
+         t.task_type
        FROM tasks t
-       WHERE t.status = 'APPROVED'
-         AND ($1 = 'ALL' OR t.plant = $1)
-         AND t.task_date >= $2 AND t.task_date <= $3
-         AND t.machine_id IS NOT NULL
-       GROUP BY t.machine_id`,
+       JOIN machines m ON t.machine_id = m.id
+       WHERE ${tasksWhere}`,
       [plant, startDateStr, endDateStr]
     );
 
-    const plantFailuresRes = await query(
-      `SELECT 
-         COUNT(t.id)::int as total_failure_interventions,
-         COALESCE(SUM(COALESCE(NULLIF(t.stop_time_minutes, 0), t.total_time_minutes, 0)), 0)::int as total_failure_stop_minutes
-       FROM tasks t
-       WHERE t.status = 'APPROVED'
-         AND ($1 = 'ALL' OR t.plant = $1)
-         AND t.task_date >= $2 AND t.task_date <= $3
-         AND (
-           (LOWER(COALESCE(t.nature, '')) LIKE '%falla%' OR LOWER(COALESCE(t.task_type, '')) LIKE '%correctiv%')
-           AND LOWER(COALESCE(t.nature, '')) NOT LIKE '%preventiv%'
-           AND LOWER(COALESCE(t.task_type, '')) NOT LIKE '%ausentismo%'
-         )`,
-      [plant, startDateStr, endDateStr]
-    );
+    // Mapear máquinas para consultar horarios productivos
+    const machineConfigMap = {};
+    machines.forEach(m => {
+      machineConfigMap[m.id] = m;
+    });
+
+    // Agrupar tareas por máquina
+    const tasksByMachine = {};
+    tasksRes.rows.forEach(t => {
+      if (!tasksByMachine[t.machine_id]) {
+        tasksByMachine[t.machine_id] = [];
+      }
+      tasksByMachine[t.machine_id].push(t);
+    });
 
     const downtimeMap = {};
-    machineDowntimeRes.rows.forEach(r => {
-      downtimeMap[r.machine_id] = {
-        interventions: r.total_interventions,
-        failure_interventions: r.failure_interventions,
-        failure_stop_minutes: r.failure_stop_minutes,
-        stop_minutes: r.total_stop_minutes,
-        work_minutes: r.total_work_minutes
+    let plantFailureEventsCount = 0;
+    let plantFailureStopMinutesTotal = 0;
+
+    Object.keys(tasksByMachine).forEach(machineId => {
+      const machineTasks = tasksByMachine[machineId];
+      const mCfg = machineConfigMap[machineId] || {};
+
+      let totalWorkMinutes = 0;
+      const allStopIntervals = [];
+      let allUnrangedStopMinutes = 0;
+
+      const failureStopIntervals = [];
+      let failureUnrangedStopMinutes = 0;
+      let failureTasksWithoutInterval = 0;
+      let failureTasksCount = 0;
+
+      machineTasks.forEach(t => {
+        totalWorkMinutes += Number(t.total_time_minutes || 0);
+
+        const nat = (t.nature || '').toLowerCase();
+        const ttype = (t.task_type || '').toLowerCase();
+        const isFailure = (nat.includes('falla') || nat.includes('correctiv') || ttype.includes('correctiv') || ttype.includes('falla')) &&
+                          !nat.includes('preventiv') &&
+                          !ttype.includes('ausentismo') &&
+                          !ttype.includes('no productivo');
+
+        if (isFailure) {
+          failureTasksCount += 1;
+        }
+
+        const hasInterval = t.start_out_time && t.end_out_time && new Date(t.start_out_time) < new Date(t.end_out_time);
+
+        if (hasInterval) {
+          // Acotar el intervalo de parada al período seleccionado para no contabilizar meses anteriores o posteriores
+          const rawStart = new Date(t.start_out_time);
+          const rawEnd = new Date(t.end_out_time);
+          const clippedStart = rawStart < periodStartDate ? periodStartDate : rawStart;
+          const clippedEnd = rawEnd > periodEndDate ? periodEndDate : rawEnd;
+
+          if (clippedStart < clippedEnd) {
+            allStopIntervals.push({ start: clippedStart, end: clippedEnd, taskId: t.id });
+            if (isFailure) {
+              failureStopIntervals.push({ start: clippedStart, end: clippedEnd, taskId: t.id });
+            }
+          }
+        } else {
+          // Tarea sin rango explícito: si tiene minutos de parada registrados
+          const stopMins = Number(t.stop_time_minutes || 0);
+          if (stopMins > 0) {
+            allUnrangedStopMinutes += stopMins;
+            if (isFailure) {
+              failureUnrangedStopMinutes += stopMins;
+              failureTasksWithoutInterval += 1;
+            }
+          }
+        }
+      });
+
+      // 1. Unificar intervalos para parada total (Disponibilidad)
+      const mergedAllIntervals = mergeIntervals(allStopIntervals);
+      let totalMergedStopMinutes = allUnrangedStopMinutes;
+      mergedAllIntervals.forEach(interval => {
+        if (mCfg.productive_start && mCfg.productive_end) {
+          totalMergedStopMinutes += calculateProductiveDowntime(
+            interval.start,
+            interval.end,
+            mCfg.productive_start,
+            mCfg.productive_end
+          );
+        } else {
+          const diffMs = new Date(interval.end).getTime() - new Date(interval.start).getTime();
+          totalMergedStopMinutes += Math.round(diffMs / (60 * 1000));
+        }
+      });
+
+      // 2. Unificar intervalos para parada por falla (Confiabilidad TMDR / TMEF)
+      const mergedFailureIntervals = mergeIntervals(failureStopIntervals);
+      let totalMergedFailureStopMinutes = failureUnrangedStopMinutes;
+      mergedFailureIntervals.forEach(interval => {
+        if (mCfg.productive_start && mCfg.productive_end) {
+          totalMergedFailureStopMinutes += calculateProductiveDowntime(
+            interval.start,
+            interval.end,
+            mCfg.productive_start,
+            mCfg.productive_end
+          );
+        } else {
+          const diffMs = new Date(interval.end).getTime() - new Date(interval.start).getTime();
+          totalMergedFailureStopMinutes += Math.round(diffMs / (60 * 1000));
+        }
+      });
+
+      const failureEventsCount = failureTasksCount;
+
+      plantFailureEventsCount += failureEventsCount;
+      plantFailureStopMinutesTotal += totalMergedFailureStopMinutes;
+
+      downtimeMap[machineId] = {
+        interventions: machineTasks.length,
+        failure_interventions: failureEventsCount,
+        failure_stop_minutes: totalMergedFailureStopMinutes,
+        stop_minutes: totalMergedStopMinutes,
+        work_minutes: totalWorkMinutes
       };
     });
 
@@ -242,6 +440,7 @@ export async function GET(request) {
     const kpiH08 = findMachAvail('H08');
     const kpiH09 = findMachAvail('H09');
     const kpiMEP02 = findMachAvail('MEP02') || findMachAvail('MEP');
+    const kpiTR04_SL1 = findMachAvail('TR04');
     const kpiP08_SL1 = findMachAvail('P08');
     const kpiP09_SL1 = findMachAvail('P09');
 
@@ -256,14 +455,24 @@ export async function GET(request) {
       kpiMediaP08P09_SL1 = availP09_SL1;
     }
 
-    // KPIs SL1 - Sucursal comercial San Luis
+    // KPIs SL1 - Sucursal comercial San Luis (equipos atendidos por SL1: puentes grúa y autoelevadores)
     const kpiR39 = findMachAvail('R39');
     const kpiR40 = findMachAvail('R40');
     const kpiR43 = findMachAvail('R43');
     const kpiR44 = findMachAvail('R44');
-    const kpiQ03 = findMachAvail('Q03');
     const kpiS09 = findMachAvail('S09');
     const kpiS14 = findMachAvail('S14');
+
+    // KPIs SL2 - Sucursal comercial San Luis (equipos atendidos por SL2: guillotinas, dobladora, compresor, balanzas)
+    const kpiP12 = findMachAvail('P12');
+    const kpiQ03 = findMachAvail('Q03');
+    const kpiQ07 = findMachAvail('Q07');
+    const kpiG09 = findMachAvail('G09');
+    const kpiX103 = findMachAvail('X103');
+    const kpiX30 = findMachAvail('X30');
+    const kpiX53 = findMachAvail('X53');
+    const kpiX58 = findMachAvail('X58');
+    const kpiX54 = findMachAvail('X54');
 
     // Tejedoras (SL1)
     const tejedoras = machinesAvailabilityList.filter(m => 
@@ -278,10 +487,16 @@ export async function GET(request) {
       kpiMenorTejedoraNombre = validTejedoras[0].name;
     }
 
-    // Puentes Grúas
-    const puentesGruas = machinesAvailabilityList.filter(m => 
-      m.name.toLowerCase().includes('puente') || (m.sector && m.sector.toLowerCase().includes('puente'))
-    );
+    // Puentes Grúas (Para SL1, se excluyen las de Comercio: R39, R40, R43, R44; para SL2 no hay puentes grúa de comercio)
+    const puentesGruas = machinesAvailabilityList.filter(m => {
+      const isPuente = m.name.toLowerCase().includes('puente') || (m.sector && m.sector.toLowerCase().includes('puente'));
+      if (!isPuente) return false;
+      if (plant === 'SL1') {
+        const isComercio = COMERCIO_CODES_SL1.some(c => m.name.toUpperCase().includes(c));
+        return !isComercio;
+      }
+      return true;
+    });
     let kpiMenorPuentesGruas = null;
     let kpiMenorPuenteGruaNombre = null;
     const validPuentes = puentesGruas.filter(m => m.availability_pct !== null && m.availability_pct !== undefined);
@@ -437,6 +652,13 @@ export async function GET(request) {
     const kpiP10 = findMachAvail('P10');
     const kpiS11 = findMachAvail('S11');
 
+    // KPIs RIV (5 Equipos Clave)
+    const kpiP11 = findMachAvail('P11');
+    const kpiR50 = findMachAvail('R50');
+    const kpiR51 = findMachAvail('R51');
+    const kpiS12 = findMachAvail('S12');
+    const kpiQ05 = findMachAvail('Q05');
+
     // KPIs CBA (48 Máquinas)
     const cbaCodes = [
       'H01','H02','H03','H04','H07','P03','T01','S02','S03','S04','PL01',
@@ -452,20 +674,7 @@ export async function GET(request) {
     });
 
     // 6. Horas Hombre (HH) Metrics - PARTICIÓN COMPLETA SIN PÉRDIDA DE HORAS
-    // Auto-corregir man_hours desfasados tras ediciones de horario
-    try {
-      await query(`
-        UPDATE tasks 
-        SET man_hours = (total_time_minutes / 60.0) * (
-          CASE 
-            WHEN companions IS NOT NULL AND jsonb_typeof(companions::jsonb) = 'array' 
-            THEN jsonb_array_length(companions::jsonb) + 1 
-            ELSE 1 
-          END
-        )
-        WHERE total_time_minutes IS NOT NULL;
-      `);
-    } catch(e) {}
+
 
     const hhRes = await query(
       `SELECT 
@@ -523,7 +732,7 @@ export async function GET(request) {
         hhAusentismo += taskHH;
         const ausName = r.category && r.category.trim() ? r.category.trim() : 'Sin subcategoría';
         hhAusentismoBreakdown[ausName] = (hhAusentismoBreakdown[ausName] || 0) + taskHH;
-      } else if (natureLower.includes('falla')) {
+      } else if ((natureLower.includes('falla') || natureLower.includes('correctiv') || typeLower.includes('correctiv') || typeLower.includes('falla')) && !natureLower.includes('preventiv')) {
         // 10) Trabajos Correctivos (Falla)
         hhCorrectivo += taskHH;
       } else if (PREVENTIVE_PATTERNS.some(p => natureLower.includes(p))) {
@@ -548,22 +757,66 @@ export async function GET(request) {
     const pctHHVarios = totalHHLoaded > 0 ? parseFloat(((hhVarios / totalHHLoaded) * 100).toFixed(2)) : 0;
     const pctHHAusentismo = totalHHLoaded > 0 ? parseFloat(((hhAusentismo / totalHHLoaded) * 100).toFixed(2)) : 0;
 
-    // Métricas por operario (conservado para compatibilidad)
-    const qOperators = `
+    // Métricas por operario (incluyendo operario titular y acompañantes)
+    const qTasksOp = `
       SELECT 
+        t.id,
+        t.operator_id,
         o.full_name as operator_name,
-        COUNT(t.id)::int as total_tasks,
-        COALESCE(SUM(t.total_time_minutes), 0)::int as total_minutes,
-        COALESCE(SUM(COALESCE(t.man_hours, t.total_time_minutes / 60.0)), 0) as total_hh
+        t.companions,
+        COALESCE(t.total_time_minutes, 0) as total_time_minutes
       FROM tasks t
       JOIN users o ON t.operator_id = o.id
       WHERE t.status = 'APPROVED'
         AND ($1 = 'ALL' OR t.plant = $1)
         AND t.task_date >= $2 AND t.task_date <= $3
-      GROUP BY o.full_name
-      ORDER BY total_minutes DESC NULLS LAST
     `;
-    const resOp = await query(qOperators, [plant, startDateStr, endDateStr]);
+    const resTasksOp = await query(qTasksOp, [plant, startDateStr, endDateStr]);
+
+    // Consultar todos los usuarios para resolver nombres de acompañantes
+    const usersMapRes = await query(`SELECT id, full_name FROM users`);
+    const usersNameMap = new Map();
+    usersMapRes.rows.forEach(u => usersNameMap.set(u.id, u.full_name));
+
+    const operatorMetricsMap = new Map();
+    resTasksOp.rows.forEach(t => {
+      const mins = parseFloat(t.total_time_minutes) || 0;
+      const hh = mins / 60.0;
+
+      // 1. Operario principal
+      const mainOpName = t.operator_name;
+      if (!operatorMetricsMap.has(mainOpName)) {
+        operatorMetricsMap.set(mainOpName, { operator_name: mainOpName, total_tasks: 0, total_minutes: 0, total_hh: 0 });
+      }
+      const mainEntry = operatorMetricsMap.get(mainOpName);
+      mainEntry.total_tasks += 1;
+      mainEntry.total_minutes += mins;
+      mainEntry.total_hh += hh;
+
+      // 2. Acompañantes
+      if (t.companions) {
+        try {
+          const comps = typeof t.companions === 'string' ? JSON.parse(t.companions) : t.companions;
+          if (Array.isArray(comps)) {
+            comps.forEach(cId => {
+              if (cId && cId !== t.operator_id) {
+                const compName = usersNameMap.get(cId) || 'Operario Desconocido';
+                if (!operatorMetricsMap.has(compName)) {
+                  operatorMetricsMap.set(compName, { operator_name: compName, total_tasks: 0, total_minutes: 0, total_hh: 0 });
+                }
+                const compEntry = operatorMetricsMap.get(compName);
+                compEntry.total_tasks += 1;
+                compEntry.total_minutes += mins;
+                compEntry.total_hh += hh;
+              }
+            });
+          }
+        } catch (e) {}
+      }
+    });
+
+    const operatorMetricsList = Array.from(operatorMetricsMap.values())
+      .sort((a, b) => b.total_minutes - a.total_minutes);
 
     // 7. Cálculo de Indicadores de Confiabilidad y Mantenibilidad (TMDR y TMEF) a nivel de planta
     let totalPlantOperatingHours = 0;
@@ -575,8 +828,8 @@ export async function GET(request) {
       }
     });
 
-    const plantTotalFailures = plantFailuresRes.rows[0]?.total_failure_interventions || 0;
-    const plantTotalFailureStopMins = plantFailuresRes.rows[0]?.total_failure_stop_minutes || 0;
+    const plantTotalFailures = plantFailureEventsCount;
+    const plantTotalFailureStopMins = plantFailureStopMinutesTotal;
 
     // TMDR: minutos totales de parada por falla / intervenciones correctivas
     const plantTMDR_Minutes = plantTotalFailures > 0 ? parseFloat((plantTotalFailureStopMins / plantTotalFailures).toFixed(1)) : 0;
@@ -598,6 +851,364 @@ export async function GET(request) {
       total_machines_evaluated: machinesAvailabilityList.length
     };
 
+    // Indicadores de Cumplimiento Preventivo, Autónomo y Tareas Programadas para la planta y meses seleccionados
+    const createEmptyCompliance = () => ({
+      preventivos: {
+        total_programadas: 0,
+        total_cumplidas: 0,
+        total_reprogramadas: 0,
+        porcentaje_cumplimiento: null,
+        porcentaje_reprogramado: null,
+        meta: 100,
+        cumple: false
+      },
+      autonomos: {
+        total_programadas: 0,
+        total_cumplidas: 0,
+        total_postergadas: 0,
+        porcentaje_cumplimiento: null,
+        porcentaje_postergado: null,
+        desglose_postergados: [],
+        meta: 90,
+        cumple: false
+      }
+    });
+
+    const mtoComplianceComercio = createEmptyCompliance();
+    const mtoComplianceComercioSL2 = createEmptyCompliance();
+
+    // Compliance por sectores para CBA (Deposito, Planta, Producción, Urbantek)
+    const cbaSectorCompliance = {
+      deposito: createEmptyCompliance(),
+      planta: createEmptyCompliance(),
+      produccion: createEmptyCompliance(),
+      urbantek: createEmptyCompliance()
+    };
+
+    const mtoCompliance = {
+      preventivos: {
+        total_programadas: 0,
+        total_cumplidas: 0,
+        total_reprogramadas: 0,
+        porcentaje_cumplimiento: null,
+        porcentaje_reprogramado: null,
+        meta: 100,
+        cumple: false
+      },
+      autonomos: {
+        total_programadas: 0,
+        total_cumplidas: 0,
+        total_postergadas: 0,
+        porcentaje_cumplimiento: null,
+        porcentaje_postergado: null,
+        desglose_postergados: [],
+        meta: 90,
+        cumple: false
+      },
+      tareas_programadas: {
+        total_programadas: 0,
+        total_cumplidas: 0,
+        porcentaje_cumplimiento: null,
+        meta: 85,
+        cumple: false
+      }
+    };
+
+    try {
+      await initMantenimientoTables();
+
+      // En mtoRes (planta general):
+      // Si la planta es SL1, se excluyen sus máquinas de comercio (COMERCIO_CODES_SL1)
+      // Si la planta es SL2, se excluyen sus máquinas de comercio (COMERCIO_CODES_SL2)
+      let plantExcludeComercioClause = '';
+      if (plant === 'SL1') {
+        const inCodes = COMERCIO_CODES_SL1.map(c => `'${c}'`).join(',');
+        const likeCodes = COMERCIO_CODES_SL1.map(c => `UPPER(p.nombre_equipo) NOT LIKE '%${c}%'`).join(' AND ');
+        plantExcludeComercioClause = ` AND (UPPER(p.codigo_equipo) NOT IN (${inCodes}) AND ${likeCodes})`;
+      } else if (plant === 'SL2') {
+        const inCodes = COMERCIO_CODES_SL2.map(c => `'${c}'`).join(',');
+        const likeCodes = COMERCIO_CODES_SL2.map(c => `UPPER(p.nombre_equipo) NOT LIKE '%${c}%'`).join(' AND ');
+        plantExcludeComercioClause = ` AND (UPPER(p.codigo_equipo) NOT IN (${inCodes}) AND ${likeCodes})`;
+      }
+
+      const mtoRes = await query(`
+        SELECT 
+          p.tipo_mantenimiento,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 THEN 1 ELSE 0 END), 0) as total_programadas,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.estado_cumplimiento = 1 AND (e.es_reprogramado = 0 OR e.es_reprogramado IS NULL) THEN 1 ELSE 0 END), 0) as total_cumplidas,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_reprogramado = 1 THEN 1 ELSE 0 END), 0) as total_reprogramadas,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 THEN 1 ELSE 0 END), 0) as total_postergadas,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 AND e.motivo_postergacion = 'Carencia de personal' THEN 1 ELSE 0 END), 0) as post_carencia_personal,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 AND e.motivo_postergacion = 'Necesidad productiva' THEN 1 ELSE 0 END), 0) as post_necesidad_productiva,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 AND e.motivo_postergacion = 'Maquina sin uso' THEN 1 ELSE 0 END), 0) as post_maquina_sin_uso
+        FROM mto_programacion_mes p
+        JOIN mto_detalles_programacion_semanal d ON p.id_programacion = d.id_programacion
+        LEFT JOIN mto_registro_ejecucion e ON d.id_detalle = e.id_detalle
+        WHERE ($1 = 'ALL' OR p.ubicacion_planta = $1)
+          ${plantExcludeComercioClause}
+          AND (CONCAT(p.anio, '-', RIGHT(CONCAT('0', p.mes), 2)) IN (SELECT value FROM string_split($2, ',')))
+        GROUP BY p.tipo_mantenimiento
+      `, [plant, months.join(',')]);
+
+      // Query para cumplimiento de Unidad Comercial San Luis atendidas por SL1 (R39, R40, R43, R44, S09, S14)
+      const sl1InCodes = COMERCIO_CODES_SL1.map(c => `'${c}'`).join(',');
+      const sl1LikeCodes = COMERCIO_CODES_SL1.map(c => `UPPER(p.nombre_equipo) LIKE '%${c}%'`).join(' OR ');
+      const mtoComercioRes = await query(`
+        SELECT 
+          p.tipo_mantenimiento,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 THEN 1 ELSE 0 END), 0) as total_programadas,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.estado_cumplimiento = 1 AND (e.es_reprogramado = 0 OR e.es_reprogramado IS NULL) THEN 1 ELSE 0 END), 0) as total_cumplidas,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_reprogramado = 1 THEN 1 ELSE 0 END), 0) as total_reprogramadas,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 THEN 1 ELSE 0 END), 0) as total_postergadas,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 AND e.motivo_postergacion = 'Carencia de personal' THEN 1 ELSE 0 END), 0) as post_carencia_personal,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 AND e.motivo_postergacion = 'Necesidad productiva' THEN 1 ELSE 0 END), 0) as post_necesidad_productiva,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 AND e.motivo_postergacion = 'Maquina sin uso' THEN 1 ELSE 0 END), 0) as post_maquina_sin_uso
+        FROM mto_programacion_mes p
+        JOIN mto_detalles_programacion_semanal d ON p.id_programacion = d.id_programacion
+        LEFT JOIN mto_registro_ejecucion e ON d.id_detalle = e.id_detalle
+        WHERE (p.ubicacion_planta = 'SL1' OR p.ubicacion_planta = 'SL2')
+          AND (UPPER(p.codigo_equipo) IN (${sl1InCodes}) OR ${sl1LikeCodes})
+          AND (CONCAT(p.anio, '-', RIGHT(CONCAT('0', p.mes), 2)) IN (SELECT value FROM string_split($1, ',')))
+        GROUP BY p.tipo_mantenimiento
+      `, [months.join(',')]);
+
+      mtoComercioRes.rows.forEach(r => {
+        const prog = parseInt(r.total_programadas || 0, 10);
+        const cump = parseInt(r.total_cumplidas || 0, 10);
+        const rep = parseInt(r.total_reprogramadas || 0, 10);
+        const pct = prog > 0 ? Math.round((cump / prog) * 100) : null;
+        const pctRep = prog > 0 ? Math.round((rep / prog) * 100) : null;
+        if (r.tipo_mantenimiento === 'PREVENTIVO') {
+          mtoComplianceComercio.preventivos = {
+            total_programadas: prog,
+            total_cumplidas: cump,
+            total_reprogramadas: rep,
+            porcentaje_cumplimiento: pct,
+            porcentaje_reprogramado: pctRep,
+            meta: 100,
+            cumple: pct === 100
+          };
+        } else if (r.tipo_mantenimiento === 'AUTONOMO') {
+          const post = parseInt(r.total_postergadas || 0, 10);
+          const pctPost = prog > 0 ? Math.round((post / prog) * 100) : null;
+          mtoComplianceComercio.autonomos = {
+            total_programadas: prog,
+            total_cumplidas: cump,
+            total_postergadas: post,
+            porcentaje_cumplimiento: pct,
+            porcentaje_postergado: pctPost,
+            desglose_postergados: [
+              { motivo: 'Carencia de personal', cantidad: parseInt(r.post_carencia_personal || 0, 10) },
+              { motivo: 'Necesidad productiva', cantidad: parseInt(r.post_necesidad_productiva || 0, 10) },
+              { motivo: 'Maquina sin uso', cantidad: parseInt(r.post_maquina_sin_uso || 0, 10) }
+            ],
+            meta: 90,
+            cumple: pct !== null && pct >= 90
+          };
+        }
+      });
+
+      // Query para cumplimiento de Unidad Comercial San Luis atendidas por SL2 (P12, Q03, Q07, G09, X103, X30, X53, X58, X54)
+      const sl2InCodes = COMERCIO_CODES_SL2.map(c => `'${c}'`).join(',');
+      const sl2LikeCodes = COMERCIO_CODES_SL2.map(c => `UPPER(p.nombre_equipo) LIKE '%${c}%'`).join(' OR ');
+      const mtoComercioSL2Res = await query(`
+        SELECT 
+          p.tipo_mantenimiento,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 THEN 1 ELSE 0 END), 0) as total_programadas,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.estado_cumplimiento = 1 AND (e.es_reprogramado = 0 OR e.es_reprogramado IS NULL) THEN 1 ELSE 0 END), 0) as total_cumplidas,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_reprogramado = 1 THEN 1 ELSE 0 END), 0) as total_reprogramadas,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 THEN 1 ELSE 0 END), 0) as total_postergadas,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 AND e.motivo_postergacion = 'Carencia de personal' THEN 1 ELSE 0 END), 0) as post_carencia_personal,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 AND e.motivo_postergacion = 'Necesidad productiva' THEN 1 ELSE 0 END), 0) as post_necesidad_productiva,
+          COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 AND e.motivo_postergacion = 'Maquina sin uso' THEN 1 ELSE 0 END), 0) as post_maquina_sin_uso
+        FROM mto_programacion_mes p
+        JOIN mto_detalles_programacion_semanal d ON p.id_programacion = d.id_programacion
+        LEFT JOIN mto_registro_ejecucion e ON d.id_detalle = e.id_detalle
+        WHERE (p.ubicacion_planta = 'SL2' OR p.ubicacion_planta = 'SL1')
+          AND (UPPER(p.codigo_equipo) IN (${sl2InCodes}) OR ${sl2LikeCodes})
+          AND (CONCAT(p.anio, '-', RIGHT(CONCAT('0', p.mes), 2)) IN (SELECT value FROM string_split($1, ',')))
+        GROUP BY p.tipo_mantenimiento
+      `, [months.join(',')]);
+
+      mtoComercioSL2Res.rows.forEach(r => {
+        const prog = parseInt(r.total_programadas || 0, 10);
+        const cump = parseInt(r.total_cumplidas || 0, 10);
+        const rep = parseInt(r.total_reprogramadas || 0, 10);
+        const pct = prog > 0 ? Math.round((cump / prog) * 100) : null;
+        const pctRep = prog > 0 ? Math.round((rep / prog) * 100) : null;
+        if (r.tipo_mantenimiento === 'PREVENTIVO') {
+          mtoComplianceComercioSL2.preventivos = {
+            total_programadas: prog,
+            total_cumplidas: cump,
+            total_reprogramadas: rep,
+            porcentaje_cumplimiento: pct,
+            porcentaje_reprogramado: pctRep,
+            meta: 100,
+            cumple: pct === 100
+          };
+        } else if (r.tipo_mantenimiento === 'AUTONOMO') {
+          const post = parseInt(r.total_postergadas || 0, 10);
+          const pctPost = prog > 0 ? Math.round((post / prog) * 100) : null;
+          mtoComplianceComercioSL2.autonomos = {
+            total_programadas: prog,
+            total_cumplidas: cump,
+            total_postergadas: post,
+            porcentaje_cumplimiento: pct,
+            porcentaje_postergado: pctPost,
+            desglose_postergados: [
+              { motivo: 'Carencia de personal', cantidad: parseInt(r.post_carencia_personal || 0, 10) },
+              { motivo: 'Necesidad productiva', cantidad: parseInt(r.post_necesidad_productiva || 0, 10) },
+              { motivo: 'Maquina sin uso', cantidad: parseInt(r.post_maquina_sin_uso || 0, 10) }
+            ],
+            meta: 90,
+            cumple: pct !== null && pct >= 90
+          };
+        }
+      });
+
+      mtoRes.rows.forEach(r => {
+        const prog = parseInt(r.total_programadas || 0, 10);
+        const cump = parseInt(r.total_cumplidas || 0, 10);
+        const rep = parseInt(r.total_reprogramadas || 0, 10);
+        const pct = prog > 0 ? Math.round((cump / prog) * 100) : null;
+        const pctRep = prog > 0 ? Math.round((rep / prog) * 100) : null;
+        if (r.tipo_mantenimiento === 'PREVENTIVO') {
+          mtoCompliance.preventivos = {
+            total_programadas: prog,
+            total_cumplidas: cump,
+            total_reprogramadas: rep,
+            porcentaje_cumplimiento: pct,
+            porcentaje_reprogramado: pctRep,
+            meta: 100,
+            cumple: pct === 100
+          };
+        } else if (r.tipo_mantenimiento === 'AUTONOMO') {
+          const post = parseInt(r.total_postergadas || 0, 10);
+          const pctPost = prog > 0 ? Math.round((post / prog) * 100) : null;
+          mtoCompliance.autonomos = {
+            total_programadas: prog,
+            total_cumplidas: cump,
+            total_postergadas: post,
+            porcentaje_cumplimiento: pct,
+            porcentaje_postergado: pctPost,
+            desglose_postergados: [
+              { motivo: 'Carencia de personal', cantidad: parseInt(r.post_carencia_personal || 0, 10) },
+              { motivo: 'Necesidad productiva', cantidad: parseInt(r.post_necesidad_productiva || 0, 10) },
+              { motivo: 'Maquina sin uso', cantidad: parseInt(r.post_maquina_sin_uso || 0, 10) }
+            ],
+            meta: 90,
+            cumple: pct !== null && pct >= 90
+          };
+        }
+      });
+
+      // Cálculo de cumplimiento por sectores para CBA (Deposito, Urbantek, Servet, Producción)
+      if (plant === 'CBA' || plant === 'ALL') {
+        const cbaSectorsRes = await query(`
+          SELECT 
+            p.tipo_mantenimiento,
+            m.sector,
+            COALESCE(SUM(CASE WHEN d.estado_programado = 1 THEN 1 ELSE 0 END), 0) as total_programadas,
+            COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.estado_cumplimiento = 1 AND (e.es_reprogramado = 0 OR e.es_reprogramado IS NULL) THEN 1 ELSE 0 END), 0) as total_cumplidas,
+            COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_reprogramado = 1 THEN 1 ELSE 0 END), 0) as total_reprogramadas,
+            COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 THEN 1 ELSE 0 END), 0) as total_postergadas,
+            COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 AND e.motivo_postergacion = 'Carencia de personal' THEN 1 ELSE 0 END), 0) as post_carencia_personal,
+            COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 AND e.motivo_postergacion = 'Necesidad productiva' THEN 1 ELSE 0 END), 0) as post_necesidad_productiva,
+            COALESCE(SUM(CASE WHEN d.estado_programado = 1 AND e.es_postergado = 1 AND e.motivo_postergacion = 'Maquina sin uso' THEN 1 ELSE 0 END), 0) as post_maquina_sin_uso
+          FROM mto_programacion_mes p
+          JOIN mto_detalles_programacion_semanal d ON p.id_programacion = d.id_programacion
+          LEFT JOIN mto_registro_ejecucion e ON d.id_detalle = e.id_detalle
+          LEFT JOIN machines m ON (
+            m.plant = 'CBA' 
+            AND (
+              UPPER(m.name) = UPPER(p.codigo_equipo)
+              OR UPPER(m.name) LIKE UPPER(p.codigo_equipo) + ' - %'
+              OR UPPER(m.name) LIKE '% ' + UPPER(p.codigo_equipo) + ' - %'
+              OR UPPER(m.name) LIKE '% ' + UPPER(p.codigo_equipo) + '%'
+            )
+          )
+          WHERE p.ubicacion_planta = 'CBA'
+            AND (CONCAT(p.anio, '-', RIGHT(CONCAT('0', p.mes), 2)) IN (SELECT value FROM string_split($1, ',')))
+          GROUP BY p.tipo_mantenimiento, m.sector
+        `, [months.join(',')]);
+
+        const normalizeSectorKey = (s) => {
+          if (!s) return null;
+          const clean = s.toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+          if (clean === 'deposito') return 'deposito';
+          if (clean === 'planta') return 'planta';
+          if (clean === 'produccion') return 'produccion';
+          if (clean === 'urbantek') return 'urbantek';
+          return null;
+        };
+
+        cbaSectorsRes.rows.forEach(r => {
+          const secKey = normalizeSectorKey(r.sector);
+          if (!secKey || !cbaSectorCompliance[secKey]) return;
+
+          const prog = parseInt(r.total_programadas || 0, 10);
+          const cump = parseInt(r.total_cumplidas || 0, 10);
+          const rep = parseInt(r.total_reprogramadas || 0, 10);
+          const pct = prog > 0 ? Math.round((cump / prog) * 100) : null;
+          const pctRep = prog > 0 ? Math.round((rep / prog) * 100) : null;
+
+          if (r.tipo_mantenimiento === 'PREVENTIVO') {
+            cbaSectorCompliance[secKey].preventivos = {
+              total_programadas: prog,
+              total_cumplidas: cump,
+              total_reprogramadas: rep,
+              porcentaje_cumplimiento: pct,
+              porcentaje_reprogramado: pctRep,
+              meta: 100,
+              cumple: pct === 100
+            };
+          } else if (r.tipo_mantenimiento === 'AUTONOMO') {
+            const post = parseInt(r.total_postergadas || 0, 10);
+            const pctPost = prog > 0 ? Math.round((post / prog) * 100) : null;
+            cbaSectorCompliance[secKey].autonomos = {
+              total_programadas: prog,
+              total_cumplidas: cump,
+              total_postergadas: post,
+              porcentaje_cumplimiento: pct,
+              porcentaje_postergado: pctPost,
+              desglose_postergados: [
+                { motivo: 'Carencia de personal', cantidad: parseInt(r.post_carencia_personal || 0, 10) },
+                { motivo: 'Necesidad productiva', cantidad: parseInt(r.post_necesidad_productiva || 0, 10) },
+                { motivo: 'Maquina sin uso', cantidad: parseInt(r.post_maquina_sin_uso || 0, 10) }
+              ],
+              meta: 90,
+              cumple: pct !== null && pct >= 90
+            };
+          }
+        });
+      }
+
+      // Cálculo de Tareas Programadas para la planta y meses seleccionados
+      const tpRes = await query(`
+        SELECT 
+          COUNT(*) as total_programadas,
+          COALESCE(SUM(CASE WHEN estado_cumplimiento = 1 THEN 1 ELSE 0 END), 0) as total_cumplidas
+        FROM mto_tareas_programadas
+        WHERE ($1 = 'ALL' OR planta = $1)
+          AND (CONCAT(anio, '-', RIGHT(CONCAT('0', mes), 2)) IN (SELECT value FROM string_split($2, ',')))
+      `, [plant, months.join(',')]);
+
+      if (tpRes.rows.length > 0) {
+        const tpProg = parseInt(tpRes.rows[0].total_programadas || 0, 10);
+        const tpCump = parseInt(tpRes.rows[0].total_cumplidas || 0, 10);
+        const tpPct = tpProg > 0 ? Math.round((tpCump / tpProg) * 100) : null;
+        mtoCompliance.tareas_programadas = {
+          total_programadas: tpProg,
+          total_cumplidas: tpCump,
+          porcentaje_cumplimiento: tpPct,
+          meta: 85,
+          cumple: tpPct !== null && tpPct >= 85
+        };
+      }
+    } catch (e) {
+      console.error('Error calculando cumplimiento MTO en métricas:', e);
+    }
+
     return NextResponse.json({
       fromMonth,
       toMonth,
@@ -606,6 +1217,7 @@ export async function GET(request) {
       monthlyDaysBreakdown,
       unconfiguredMachines,
       reliabilityMetrics,
+      mtoCompliance,
       sl2KPIs: {
         reliabilityMetrics,
         disponibilidadFL02: kpiFL02 ? kpiFL02.availability_pct : null,
@@ -619,6 +1231,17 @@ export async function GET(request) {
         menorDisponibilidadPuentesGruas: kpiMenorPuentesGruas,
         menorPuenteGruaNombre: kpiMenorPuenteGruaNombre,
         disponibilidadMediaAutoelevadores: kpiMediaAutoelevadores,
+        // Sucursal comercial San Luis (equipos atendidos por SL2)
+        disponibilidadP12: kpiP12 ? kpiP12.availability_pct : null,
+        disponibilidadQ03: kpiQ03 ? kpiQ03.availability_pct : null,
+        disponibilidadQ07: kpiQ07 ? kpiQ07.availability_pct : null,
+        disponibilidadG09: kpiG09 ? kpiG09.availability_pct : null,
+        disponibilidadX103: kpiX103 ? kpiX103.availability_pct : null,
+        disponibilidadX30: kpiX30 ? kpiX30.availability_pct : null,
+        disponibilidadX53: kpiX53 ? kpiX53.availability_pct : null,
+        disponibilidadX58: kpiX58 ? kpiX58.availability_pct : null,
+        disponibilidadX54: kpiX54 ? kpiX54.availability_pct : null,
+        mtoComplianceComercio: mtoComplianceComercioSL2,
         details: {
           FL02: kpiFL02,
           M01: kpiM01,
@@ -629,7 +1252,16 @@ export async function GET(request) {
           P05: kpiP05,
           P06: kpiP06,
           puentesGruas,
-          autoelevadores
+          autoelevadores,
+          P12: kpiP12,
+          Q03: kpiQ03,
+          Q07: kpiQ07,
+          G09: kpiG09,
+          X103: kpiX103,
+          X30: kpiX30,
+          X53: kpiX53,
+          X58: kpiX58,
+          X54: kpiX54
         },
         hhMetrics: {
           totalHHLoaded: parseFloat(totalHHLoaded.toFixed(2)),
@@ -651,6 +1283,7 @@ export async function GET(request) {
         disponibilidadH08: kpiH08 ? kpiH08.availability_pct : null,
         disponibilidadH09: kpiH09 ? kpiH09.availability_pct : null,
         disponibilidadMEP02: kpiMEP02 ? kpiMEP02.availability_pct : null,
+        disponibilidadTR04: kpiTR04_SL1 ? kpiTR04_SL1.availability_pct : null,
         disponibilidadMediaP08P09: kpiMediaP08P09_SL1,
         menorDisponibilidadPuentesGruas: kpiMenorPuentesGruas,
         menorPuenteGruaNombre: kpiMenorPuenteGruaNombre,
@@ -663,12 +1296,15 @@ export async function GET(request) {
         disponibilidadR43: kpiR43 ? kpiR43.availability_pct : null,
         disponibilidadR44: kpiR44 ? kpiR44.availability_pct : null,
         disponibilidadQ03: kpiQ03 ? kpiQ03.availability_pct : null,
+        disponibilidadQ07: kpiQ07 ? kpiQ07.availability_pct : null,
         disponibilidadS09: kpiS09 ? kpiS09.availability_pct : null,
         disponibilidadS14: kpiS14 ? kpiS14.availability_pct : null,
+        mtoComplianceComercio,
         details: {
           H08: kpiH08,
           H09: kpiH09,
           MEP02: kpiMEP02,
+          TR04: kpiTR04_SL1,
           P08: kpiP08_SL1,
           P09: kpiP09_SL1,
           puentesGruas,
@@ -676,7 +1312,7 @@ export async function GET(request) {
           autoelevadoresSL1,
           S16: kpiS16, SA02: kpiSA02,
           R39: kpiR39, R40: kpiR40, R43: kpiR43, R44: kpiR44,
-          Q03: kpiQ03, S09: kpiS09, S14: kpiS14
+          Q03: kpiQ03, Q07: kpiQ07, S09: kpiS09, S14: kpiS14
         },
         hhMetrics: {
           totalHHLoaded: parseFloat(totalHHLoaded.toFixed(2)),
@@ -759,6 +1395,36 @@ export async function GET(request) {
       cbaKPIs: {
         reliabilityMetrics,
         availabilities: cbaKpisObj,
+        sectorCompliance: cbaSectorCompliance,
+        hhMetrics: {
+          totalHHLoaded: parseFloat(totalHHLoaded.toFixed(2)),
+          hhCorrectivo: parseFloat(hhCorrectivo.toFixed(2)),
+          hhPreventivo: parseFloat(hhPreventivo.toFixed(2)),
+          hhVarios: parseFloat(hhVarios.toFixed(2)),
+          hhAusentismo: parseFloat(hhAusentismo.toFixed(2)),
+          pctHHCorrectivo,
+          pctHHPreventivo,
+          pctHHVarios,
+          pctHHAusentismo,
+          preventivoBreakdown: Object.entries(hhPreventivoBreakdown).map(([name, hs]) => ({ name, hours: parseFloat(hs.toFixed(2)) })).sort((a,b) => b.hours - a.hours),
+          variosBreakdown: Object.entries(hhVariosBreakdown).map(([name, hs]) => ({ name, hours: parseFloat(hs.toFixed(2)) })).sort((a,b) => b.hours - a.hours),
+          ausentismoBreakdown: Object.entries(hhAusentismoBreakdown).map(([name, hs]) => ({ name, hours: parseFloat(hs.toFixed(2)) })).sort((a,b) => b.hours - a.hours)
+        }
+      },
+      rivKPIs: {
+        reliabilityMetrics,
+        disponibilidadP11: kpiP11 ? kpiP11.availability_pct : null,
+        disponibilidadR50: kpiR50 ? kpiR50.availability_pct : null,
+        disponibilidadR51: kpiR51 ? kpiR51.availability_pct : null,
+        disponibilidadS12: kpiS12 ? kpiS12.availability_pct : null,
+        disponibilidadQ05: kpiQ05 ? kpiQ05.availability_pct : null,
+        details: {
+          P11: kpiP11,
+          R50: kpiR50,
+          R51: kpiR51,
+          S12: kpiS12,
+          Q05: kpiQ05
+        },
         hhMetrics: {
           totalHHLoaded: parseFloat(totalHHLoaded.toFixed(2)),
           hhCorrectivo: parseFloat(hhCorrectivo.toFixed(2)),
@@ -775,7 +1441,7 @@ export async function GET(request) {
         }
       },
       machinesAvailabilityList,
-      operatorMetrics: resOp.rows,
+      operatorMetrics: operatorMetricsList,
       machineMetrics: machinesAvailabilityList
         .filter(m => m.interventions > 0)
         .sort((a, b) => b.interventions - a.interventions)

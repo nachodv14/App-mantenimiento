@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const plant = searchParams.get('plant');
@@ -11,7 +13,7 @@ export async function GET(request) {
     }
 
     const result = await query(
-      'SELECT id, name, sector, productive_start, productive_end FROM machines WHERE plant = $1 AND is_active = true ORDER BY sector ASC, name ASC;',
+      'SELECT id, name, sector, productive_start, productive_end FROM machines WHERE plant = $1 AND is_active = 1 ORDER BY sector ASC, name ASC;',
       [plant]
     );
 

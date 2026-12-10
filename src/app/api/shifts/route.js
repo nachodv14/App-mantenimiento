@@ -5,15 +5,18 @@ export const dynamic = 'force-dynamic';
 
 async function initTable() {
   await query(`
-    CREATE TABLE IF NOT EXISTS shift_configs (
-      id SERIAL PRIMARY KEY,
-      plant VARCHAR(50) NOT NULL,
-      shift_name VARCHAR(50) NOT NULL,
-      start_time VARCHAR(5) NOT NULL,
-      end_time VARCHAR(5) NOT NULL,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      UNIQUE(plant, shift_name)
-    );
+    IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'shift_configs')
+    BEGIN
+      CREATE TABLE shift_configs (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        plant NVARCHAR(50) NOT NULL,
+        shift_name NVARCHAR(50) NOT NULL,
+        start_time NVARCHAR(5) NOT NULL,
+        end_time NVARCHAR(5) NOT NULL,
+        updated_at DATETIME2 DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT UQ_shift_configs_plant_shift UNIQUE(plant, shift_name)
+      );
+    END
   `);
 }
 
@@ -47,13 +50,13 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Datos inválidos' }, { status: 400 });
     }
 
-    // Upsert shifts
+    // Upsert shifts en SQL Server
     for (const shift of shifts) {
       await query(`
-        INSERT INTO shift_configs (plant, shift_name, start_time, end_time, updated_at)
-        VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
-        ON CONFLICT (plant, shift_name) 
-        DO UPDATE SET start_time = EXCLUDED.start_time, end_time = EXCLUDED.end_time, updated_at = CURRENT_TIMESTAMP;
+        IF EXISTS (SELECT 1 FROM shift_configs WHERE plant = $1 AND shift_name = $2)
+          UPDATE shift_configs SET start_time = $3, end_time = $4, updated_at = CURRENT_TIMESTAMP WHERE plant = $1 AND shift_name = $2
+        ELSE
+          INSERT INTO shift_configs (plant, shift_name, start_time, end_time, updated_at) VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP);
       `, [plant, shift.shift_name, shift.start_time, shift.end_time]);
     }
 

@@ -14,7 +14,8 @@ CREATE TABLE [machines_out_of_service] (
     [deviation] NVARCHAR(MAX) NULL,
     [is_resolved] BIT NULL DEFAULT 0,
     [created_at] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
-    [resolved_at] DATETIME2 NULL
+    [resolved_at] DATETIME2 NULL,
+    [task_id] UNIQUEIDENTIFIER NULL
 );
 GO
 
@@ -145,50 +146,57 @@ CREATE TABLE [monthly_business_days] (
 GO
 
 -- Data for plants
-INSERT INTO [plants] ([name]) VALUES ('SL2');
-INSERT INTO [plants] ([name]) VALUES ('SL1');
-INSERT INTO [plants] ([name]) VALUES ('PIL');
-INSERT INTO [plants] ([name]) VALUES ('PY');
-INSERT INTO [plants] ([name]) VALUES ('RIV');
-INSERT INTO [plants] ([name]) VALUES ('RAM');
-INSERT INTO [plants] ([name]) VALUES ('CBA');
+INSERT INTO [plants] ([name]) VALUES (N'SL2');
+INSERT INTO [plants] ([name]) VALUES (N'SL1');
+INSERT INTO [plants] ([name]) VALUES (N'PIL');
+INSERT INTO [plants] ([name]) VALUES (N'PY');
+INSERT INTO [plants] ([name]) VALUES (N'RIV');
+INSERT INTO [plants] ([name]) VALUES (N'RAM');
+INSERT INTO [plants] ([name]) VALUES (N'CBA');
 GO
 
 -- Data for record_types
-INSERT INTO [record_types] ([name]) VALUES ('Mantenimiento de máquina (OT)');
-INSERT INTO [record_types] ([name]) VALUES ('Mantenimiento edilicio / varios');
-INSERT INTO [record_types] ([name]) VALUES ('Ausentismo / no productivo');
+INSERT INTO [record_types] ([name]) VALUES (N'Mantenimiento de máquina (OT)');
+INSERT INTO [record_types] ([name]) VALUES (N'Mantenimiento edilicio / varios');
+INSERT INTO [record_types] ([name]) VALUES (N'Ausentismo / no productivo');
 GO
 
 -- Data for nature_types
-INSERT INTO [nature_types] ([name]) VALUES ('Inspección');
-INSERT INTO [nature_types] ([name]) VALUES ('Preventivo programado');
-INSERT INTO [nature_types] ([name]) VALUES ('Preventivo condicional');
-INSERT INTO [nature_types] ([name]) VALUES ('Preventivo semanal');
-INSERT INTO [nature_types] ([name]) VALUES ('Preventivo mensual');
-INSERT INTO [nature_types] ([name]) VALUES ('Preventivo trimestral');
-INSERT INTO [nature_types] ([name]) VALUES ('Preventivo semestral');
-INSERT INTO [nature_types] ([name]) VALUES ('Preventivo anual');
-INSERT INTO [nature_types] ([name]) VALUES ( 'Mejoras');
-INSERT INTO [nature_types] ([name]) VALUES ( 'Falla');
-INSERT INTO [nature_types] ([name]) VALUES ( 'Montaje');
+INSERT INTO [nature_types] ([name]) VALUES (N'Inspección');
+INSERT INTO [nature_types] ([name]) VALUES (N'Preventivo programado');
+INSERT INTO [nature_types] ([name]) VALUES (N'Preventivo condicional');
+INSERT INTO [nature_types] ([name]) VALUES (N'Preventivo semanal');
+INSERT INTO [nature_types] ([name]) VALUES (N'Preventivo mensual');
+INSERT INTO [nature_types] ([name]) VALUES (N'Preventivo trimestral');
+INSERT INTO [nature_types] ([name]) VALUES (N'Preventivo semestral');
+INSERT INTO [nature_types] ([name]) VALUES (N'Preventivo anual');
+INSERT INTO [nature_types] ([name]) VALUES (N'Mejoras');
+INSERT INTO [nature_types] ([name]) VALUES (N'Falla');
+INSERT INTO [nature_types] ([name]) VALUES (N'Montaje');
 GO
 
 -- Data for building_categories
-INSERT INTO [building_categories] ([name]) VALUES ('Orden y limpieza');
-INSERT INTO [building_categories] ([name]) VALUES ('Reunión, capacitación o asamblea');
-INSERT INTO [building_categories] ([name]) VALUES ('Planta general');
-INSERT INTO [building_categories] ([name]) VALUES ('Taller o pañol');
-INSERT INTO [building_categories] ([name]) VALUES ('Asistencia a logística');
-INSERT INTO [building_categories] ([name]) VALUES ('Asistencia a producción');
-INSERT INTO [building_categories] ([name]) VALUES ('Asistencia a comercio');
+INSERT INTO [building_categories] ([name]) VALUES (N'Orden y limpieza');
+INSERT INTO [building_categories] ([name]) VALUES (N'Reunión, capacitación o asamblea');
+INSERT INTO [building_categories] ([name]) VALUES (N'Planta general');
+INSERT INTO [building_categories] ([name]) VALUES (N'Taller o pañol');
+INSERT INTO [building_categories] ([name]) VALUES (N'Asistencia a logística');
+INSERT INTO [building_categories] ([name]) VALUES (N'Asistencia a producción');
+INSERT INTO [building_categories] ([name]) VALUES (N'Asistencia a comercio');
+INSERT INTO [building_categories] ([name]) VALUES (N'Tareas administrativas');
+INSERT INTO [building_categories] ([name]) VALUES (N'Colaboración con operaciones');
+INSERT INTO [building_categories] ([name]) VALUES (N'Supervisión a terceros y/o asistencia');
+INSERT INTO [building_categories] ([name]) VALUES (N'Contacto con proveedores');
+INSERT INTO [building_categories] ([name]) VALUES (N'Reparaciones a transporte SGV');
+INSERT INTO [building_categories] ([name]) VALUES (N'Reparaciones a transporte terciarizado');
+INSERT INTO [building_categories] ([name]) VALUES (N'Retiro a comprar insumos/repuestos');
 GO
 
 -- Data for absence_reasons
-INSERT INTO [absence_reasons] ([name]) VALUES ('Carpeta médica');
-INSERT INTO [absence_reasons] ([name]) VALUES ('Vacaciones');
-INSERT INTO [absence_reasons] ([name]) VALUES ('Salidas personales o retiros');
-INSERT INTO [absence_reasons] ([name]) VALUES ('Feriados');
+INSERT INTO [absence_reasons] ([name]) VALUES (N'Carpeta médica');
+INSERT INTO [absence_reasons] ([name]) VALUES (N'Vacaciones');
+INSERT INTO [absence_reasons] ([name]) VALUES (N'Salidas personales o retiros');
+INSERT INTO [absence_reasons] ([name]) VALUES (N'Feriados');
 GO
 
 -- Data for users
@@ -554,4 +562,59 @@ INSERT INTO [shift_configs] ([plant], [shift_name], [start_time], [end_time], [u
 INSERT INTO [shift_configs] ([plant], [shift_name], [start_time], [end_time], [updated_at]) VALUES ('SL1', 'Turno Noche', '22:00', '06:00', '2026-07-28 18:13:16');
 INSERT INTO [shift_configs] ([plant], [shift_name], [start_time], [end_time], [updated_at]) VALUES ('SL1', 'Turno Tarde', '14:00', '22:00', '2026-07-28 18:13:16');
 GO
+
+-- --------------------------------------------------
+-- Tablas Mantenimiento Preventivo y Autónomo
+-- --------------------------------------------------
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'mto_programacion_mes')
+BEGIN
+  CREATE TABLE [mto_programacion_mes] (
+    [id_programacion] INT IDENTITY(1,1) PRIMARY KEY,
+    [tipo_mantenimiento] VARCHAR(20) NOT NULL, -- 'AUTONOMO' | 'PREVENTIVO'
+    [id_equipo] UNIQUEIDENTIFIER NULL,
+    [codigo_equipo] NVARCHAR(100) NOT NULL,
+    [nombre_equipo] NVARCHAR(200) NOT NULL,
+    [ubicacion_planta] NVARCHAR(100) NOT NULL,
+    [anio] INT NOT NULL,
+    [mes] INT NOT NULL,
+    [frecuencia] NVARCHAR(50) NOT NULL, -- 'DIARIO', 'SEMANAL', 'MENSUAL', 'TRIMESTRAL', 'SEMESTRAL', 'ANUAL'
+    [fecha_creacion] DATETIME2 DEFAULT CURRENT_TIMESTAMP,
+    [usuario_creador] NVARCHAR(100) NULL
+  );
+END;
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'mto_detalles_programacion_semanal')
+BEGIN
+  CREATE TABLE [mto_detalles_programacion_semanal] (
+    [id_detalle] INT IDENTITY(1,1) PRIMARY KEY,
+    [id_programacion] INT NOT NULL,
+    [semana_numero] INT NOT NULL, -- 1 a 5
+    [rango_fechas_semana] NVARCHAR(100) NULL,
+    [estado_programado] BIT NOT NULL DEFAULT 0,
+    CONSTRAINT [FK_mto_detalles_prog] FOREIGN KEY ([id_programacion]) 
+      REFERENCES [mto_programacion_mes]([id_programacion]) ON DELETE CASCADE
+  );
+END;
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'mto_registro_ejecucion')
+BEGIN
+  CREATE TABLE [mto_registro_ejecucion] (
+    [id_ejecucion] INT IDENTITY(1,1) PRIMARY KEY,
+    [id_detalle] INT NOT NULL,
+    [estado_cumplimiento] INT NOT NULL DEFAULT 0, -- 1 = Cumplido, 0 = No Cumplido / Pendiente
+    [fecha_ejecucion_real] DATE NULL,
+    [es_reprogramado] BIT NOT NULL DEFAULT 0,
+    [fecha_reprogramada] DATE NULL,
+    [observaciones] NVARCHAR(MAX) NULL,
+    [id_rpmto001_asociado] INT NULL,
+    [usuario_registro] NVARCHAR(100) NULL,
+    [fecha_registro] DATETIME2 DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT [FK_mto_registro_detalle] FOREIGN KEY ([id_detalle]) 
+      REFERENCES [mto_detalles_programacion_semanal]([id_detalle]) ON DELETE CASCADE
+  );
+END;
+GO
+
 
