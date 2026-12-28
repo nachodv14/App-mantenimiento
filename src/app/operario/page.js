@@ -129,7 +129,17 @@ export default function OperarioView() {
       const resM = await fetch(`/api/machines/out-of-service?plant=${p}`);
       const dataM = await resM.json();
       if (dataM.machines) {
-        setMachinesOut(dataM.machines.filter(m => !m.is_resolved));
+        const active = dataM.machines.filter(m => !m.is_resolved);
+        const uniqueByMachine = [];
+        const seen = new Set();
+        for (const m of active) {
+          const key = m.machine_id || m.machine_name;
+          if (!seen.has(key)) {
+            seen.add(key);
+            uniqueByMachine.push(m);
+          }
+        }
+        setMachinesOut(uniqueByMachine);
       }
     } catch (e) {
       console.error(e);

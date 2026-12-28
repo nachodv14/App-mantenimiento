@@ -55,7 +55,18 @@ export async function GET(request) {
           FORMAT(COALESCE(t.start_out_time, t.created_at) AT TIME ZONE 'Argentina Standard Time', 'dd/MM/yyyy HH:mm') as start_time_fmt,
           FORMAT(CASE WHEN t.final_state = 'No Funcional' THEN NULL ELSE COALESCE(t.end_out_time, t.created_at) END AT TIME ZONE 'Argentina Standard Time', 'dd/MM/yyyy HH:mm') as resolved_at_fmt,
           COALESCE(t.deviation, t.description) as deviation,
-          CASE WHEN t.final_state = 'No Funcional' THEN 0 ELSE 1 END as is_resolved,
+          CASE 
+            WHEN t.final_state = 'No Funcional'
+              AND NOT EXISTS (
+                SELECT 1 FROM tasks t2
+                WHERE t2.machine_id = t.machine_id
+                  AND t2.status <> 'REJECTED'
+                  AND t2.final_state <> 'No Funcional'
+                  AND COALESCE(t2.end_out_time, t2.created_at) >= COALESCE(t.start_out_time, t.created_at)
+              )
+            THEN 0
+            ELSE 1
+          END as is_resolved,
           t.created_at,
           CASE WHEN t.final_state = 'No Funcional' THEN NULL ELSE COALESCE(t.end_out_time, t.created_at) END as resolved_at,
           t.id as task_id,
