@@ -315,7 +315,7 @@ export async function GET(request) {
     `, [plant, boardScope, year]);
 
     const threshRes = await query(`
-      SELECT metric_code, operator_type, green_limit, yellow_limit
+      SELECT metric_code, operator_type, green_limit, yellow_limit, red_limit
       FROM annual_board_thresholds
       WHERE plant = $1 AND board_scope = $2
     `, [plant, boardScope]);
@@ -330,8 +330,9 @@ export async function GET(request) {
     threshRes.rows.forEach(r => {
       threshMap[r.metric_code] = {
         operator_type: r.operator_type,
-        green_limit: r.green_limit !== null ? parseFloat(r.green_limit) : null,
-        yellow_limit: r.yellow_limit !== null ? parseFloat(r.yellow_limit) : null
+        green_limit: r.green_limit !== null && r.green_limit !== undefined ? String(r.green_limit) : null,
+        yellow_limit: r.yellow_limit !== null && r.yellow_limit !== undefined ? String(r.yellow_limit) : null,
+        red_limit: r.red_limit !== null && r.red_limit !== undefined ? String(r.red_limit) : null
       };
     });
 
