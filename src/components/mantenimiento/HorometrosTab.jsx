@@ -77,6 +77,53 @@ export default function HorometrosTab({ user, plantMachines = [] }) {
   const [modalEditarOpen, setModalEditarOpen] = useState(false);
   const [lecturaParaEditar, setLecturaParaEditar] = useState(null);
 
+  const [modalAgregarOpen, setModalAgregarOpen] = useState(false);
+  const [equipoAAgregar, setEquipoAAgregar] = useState('');
+
+  const handleAgregarEquipo = async (e) => {
+    e.preventDefault();
+    if (!equipoAAgregar) return;
+    setGuardando(true);
+    try {
+      const res = await fetch('/api/mantenimiento/horometros', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'add_equipo', machine_id: equipoAAgregar })
+      });
+      const json = await res.json();
+      if (json.success) {
+        setModalAgregarOpen(false);
+        setEquipoAAgregar('');
+        await fetchHorometros();
+      } else {
+        alert('Error: ' + (json.error || 'No se pudo agregar'));
+      }
+    } catch (err) {
+      alert('Error de conexión: ' + err.message);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const handleQuitarEquipo = async (eq) => {
+    if (!confirm(`¿Quitar "${eq.name}" de la solapa de Horómetros?`)) return;
+    try {
+      const res = await fetch('/api/mantenimiento/horometros', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'remove_equipo', machine_id: eq.id })
+      });
+      const json = await res.json();
+      if (json.success) {
+        await fetchHorometros();
+      } else {
+        alert('Error: ' + (json.error || 'No se pudo quitar'));
+      }
+    } catch (err) {
+      alert('Error de conexión: ' + err.message);
+    }
+  };
+
   // Formulario de Carga Manual / Histórica
   const [manualForm, setManualForm] = useState({
     fecha_lectura: new Date().toISOString().slice(0, 10),
@@ -170,7 +217,7 @@ export default function HorometrosTab({ user, plantMachines = [] }) {
           usuario_registro: user?.full_name || 'Supervisor',
           observaciones: manualForm.observaciones,
           tipo_mantenimiento_realizado: manualForm.tipo_mantenimiento_realizado,
-          es_service_reset: manualForm.es_service_reset
+          es_service_reset: manualForm.es_service_reset && manualForm.tipo_mantenimiento_realizado !== 'Semanal'
         })
       });
 
@@ -220,7 +267,7 @@ export default function HorometrosTab({ user, plantMachines = [] }) {
           hs_filtro_hfi: lecturaParaEditar.hs_filtro_hfi,
           observaciones: lecturaParaEditar.observaciones,
           tipo_mantenimiento_realizado: lecturaParaEditar.tipo_mantenimiento_realizado,
-          es_service_reset: lecturaParaEditar.es_service_reset
+          es_service_reset: lecturaParaEditar.es_service_reset && lecturaParaEditar.tipo_mantenimiento_realizado !== 'Semanal'
         })
       });
 
@@ -288,7 +335,23 @@ export default function HorometrosTab({ user, plantMachines = [] }) {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={() => { setEquipoAAgregar(''); setModalAgregarOpen(true); }}
+            style={{
+              background: '#0284c7',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '8px',
+              padding: '0.6rem 1rem',
+              fontWeight: 700,
+              fontSize: '0.85rem',
+              cursor: 'pointer'
+            }}
+          >
+            + Agregar Equipo
+          </button>
           <div style={{
             background: '#f8fafc',
             border: '1px solid #e2e8f0',
@@ -543,6 +606,23 @@ export default function HorometrosTab({ user, plantMachines = [] }) {
                       {/* Acciones */}
                       <td style={{ padding: '0.85rem 1rem', textAlign: 'center' }}>
                         <div style={{ display: 'flex', justifyContent: 'center', gap: '0.4rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleQuitarEquipo(eq)}
+                            title="Quitar equipo de Horómetros"
+                            style={{
+                              background: '#fee2e2',
+                              color: '#b91c1c',
+                              border: '1px solid #fecaca',
+                              borderRadius: '6px',
+                              padding: '0.35rem 0.55rem',
+                              cursor: 'pointer',
+                              fontSize: '0.8rem',
+                              fontWeight: 700
+                            }}
+                          >
+                            🗑️
+                          </button>
                           <button
                             onClick={() => handleOpenCargaManual(eq)}
                             style={{
@@ -1115,6 +1195,59 @@ export default function HorometrosTab({ user, plantMachines = [] }) {
                   }}
                 >
                   {guardando ? 'Guardando...' : '💾 Guardar Corrección'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {modalAgregarOpen && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          background: 'rgba(15, 23, 42, 0.6)', zIndex: 1000,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
+        }}>
+          <div style={{
+            background: '#fff', borderRadius: '12px', padding: '1.5rem',
+            width: '100%', maxWidth: '460px', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)'
+          }}>
+            <h3 style={{ margin: '0 0 1rem 0', color: '#0f172a', fontSize: '1.1rem' }}>
+              ➕ Agregar Equipo a Horómetros
+            </h3>
+            <form onSubmit={handleAgregarEquipo}>
+              <div style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '0.4rem' }}>
+                  Seleccionar Máquina ({currentPlant}):
+                </label>
+                <select
+                  value={equipoAAgregar}
+                  onChange={e => setEquipoAAgregar(e.target.value)}
+                  required
+                  style={{ width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                >
+                  <option value="">-- Seleccione una máquina --</option>
+                  {(data.availableMachines || []).map(m => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} {currentPlant === 'Todas' ? `(${m.plant})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setModalAgregarOpen(false)}
+                  style={{ background: '#f1f5f9', color: '#475569', border: 'none', padding: '0.55rem 1rem', borderRadius: '6px', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={guardando || !equipoAAgregar}
+                  style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '0.55rem 1.25rem', borderRadius: '6px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  {guardando ? 'Agregando...' : 'Agregar'}
                 </button>
               </div>
             </form>

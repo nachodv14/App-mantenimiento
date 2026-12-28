@@ -69,23 +69,49 @@ export async function GET(request) {
 
     const machRes = await query(machQuery, machParams);
 
-    // 2. Filtrar únicamente aquellas máquinas configuradas con horómetro
-    const relevantMachines = machRes.rows.filter(m => {
-      const pConfig = planta !== 'Todas' 
-        ? (HOROMETRO_EQUIPOS_CONFIG[planta] || [])
-        : Object.values(HOROMETRO_EQUIPOS_CONFIG).flat();
+    // Asegurar tabla mto_horometro_equipos y poblarla desde HOROMETRO_EQUIPOS_CONFIG si está vacía
+    await query(`
+      IF OBJECT_ID('mto_horometro_equipos', 'U') IS NULL
+      CREATE TABLE mto_horometro_equipos (
+        machine_id UNIQUEIDENTIFIER PRIMARY KEY,
+        activo BIT NOT NULL DEFAULT 1,
+        fecha_creacion DATETIME DEFAULT GETDATE()
+      )
+    `);
 
-      const mNameUpper = (m.name || '').toUpperCase();
-      return pConfig.some(code => {
-        const cUpper = code.toUpperCase();
-        return (
-          mNameUpper.startsWith(cUpper + ' ') ||
-          mNameUpper === cUpper ||
-          mNameUpper.includes(' ' + cUpper + ' ') ||
-          mNameUpper.includes(cUpper)
-        );
-      });
-    });
+    const countEquiposRes = await query(`SELECT COUNT(*) as cnt FROM mto_horometro_equipos`);
+    if ((countEquiposRes.rows[0]?.cnt || 0) === 0) {
+      const allActiveMach = await query(`SELECT id, name, plant FROM machines WHERE is_active = 1`);
+      for (const m of allActiveMach.rows) {
+        const pConfig = HOROMETRO_EQUIPOS_CONFIG[m.plant] || [];
+        const mNameUpper = (m.name || '').toUpperCase();
+        const matches = pConfig.some(code => {
+          const cUpper = code.toUpperCase();
+          return (
+            mNameUpper.startsWith(cUpper + ' ') ||
+            mNameUpper === cUpper ||
+            mNameUpper.includes(' ' + cUpper + ' ') ||
+            mNameUpper.includes(cUpper)
+          );
+        });
+        if (matches) {
+          await query(
+            `IF NOT EXISTS (SELECT 1 FROM mto_horometro_equipos WHERE machine_id = $1)
+             INSERT INTO mto_horometro_equipos (machine_id, activo) VALUES ($1, 1)`,
+            [m.id]
+          );
+        }
+      }
+    }
+
+    const activeEquiposRes = await query(`SELECT machine_id FROM mto_horometro_equipos WHERE activo = 1`);
+    const activeEquiposSet = new Set(activeEquiposRes.rows.map(r => r.machine_id));
+
+    // 2. Filtrar únicamente aquellas máquinas configuradas con horómetro
+    const relevantMachines = machRes.rows.filter(m => activeEquiposSet.has(m.id));
+    const availableMachines = machRes.rows
+      .filter(m => !activeEquiposSet.has(m.id))
+      .map(m => ({ id: m.id, name: m.name, plant: m.plant, sector: m.sector }));
 
     // 3. Obtener TODAS las lecturas combinando:
     // a) mto_horometros_registros (manuales, históricas o reseteos de service)
@@ -238,13 +264,21 @@ export async function GET(request) {
       });
       targetHours.sort((a, b) => a - b);
 
-      // Buscar si en el historial hubo algún registro marcado como service reset o 250HS/1000HS/etc.
-      const serviceRecord = mLecturas.find(l => 
-        l.es_service_reset === 1 || 
-        l.es_service_reset === true || 
-        (l.tipo_mantenimiento_realizado && (l.tipo_mantenimiento_realizado.includes('250') || l.tipo_mantenimiento_realizado.includes('1000') || l.tipo_mantenimiento_realizado.includes('2000') || l.tipo_mantenimiento_realizado.includes('8000') || l.tipo_mantenimiento_realizado.includes('3000'))) ||
-        ((l.nature || '').toUpperCase().includes('250') || (l.nature || '').toUpperCase().includes('1000') || (l.nature || '').toUpperCase().includes('8000') || (l.nature || '').toUpperCase().includes('2000'))
-      );
+      // Buscar si en el historial hubo algún registro marcado como service basado en horas (250HS/1000HS/etc.)
+      // Nota: Preventivo Semanal / Mensual / etc. NO debe reiniciar el contador de horas.
+      const isHourBasedService = (l) => {
+        const tipo = (l.tipo_mantenimiento_realizado || '').toUpperCase();
+        const nat = (l.nature || '').toUpperCase();
+        if (tipo.includes('SEMANAL') || tipo.includes('MENSUAL') || tipo.includes('TRIMESTRAL') || tipo.includes('SEMESTRAL') || tipo.includes('ANUAL')) {
+          return false;
+        }
+        const hasHsInTipo = /\d+\s*HS/i.test(tipo) || ['250', '1000', '2000', '3000', '8000'].some(h => tipo.includes(h));
+        const hasHsInNat = /\d+\s*HS/i.test(nat) || ['250', '1000', '2000', '3000', '8000'].some(h => nat.includes(h));
+        if (hasHsInTipo || hasHsInNat) return true;
+        // Si es carga manual antigua con es_service_reset = 1 y sin tipo explícito no-horario
+        return (l.es_service_reset === 1 || l.es_service_reset === true) && !tipo;
+      };
+      const serviceRecord = mLecturas.find(isHourBasedService);
 
       const horometroActual = ultimaLectura ? parseFloat(ultimaLectura.horometro_valor) : null;
 
@@ -261,13 +295,15 @@ export async function GET(request) {
           const hsService = parseFloat(serviceRecord.horometro_valor);
           hsPostUltimoService = parseFloat(Math.max(0, horometroActual - hsService).toFixed(2));
 
-          // Determinar qué ciclo corresponde según el tipo de equipo
-          // Para autoelevadores: intervalo base 250 hs
-          // Para compresores P08/P09: intervalo base 2000 hs u 8000 hs
-          const cicloBase = targetHours.length > 0 ? targetHours[0] : 250;
-          proximoServiceHoras = cicloBase;
-          hsFaltantes = parseFloat((cicloBase - hsPostUltimoService).toFixed(2));
-          proximoServiceNombre = `${cicloBase} HS`;
+          // Determinar qué ciclo corresponde según el programa de la máquina
+          // Solo usar 250 hs por defecto para autoelevadores (S/SA) si no tienen programa explícito
+          const isAutoelevador = /^(S|SA)\d+/i.test(mCode) || (m.name || '').toUpperCase().includes('AUTOELEVADOR');
+          const cicloBase = targetHours.length > 0 ? targetHours[0] : (isAutoelevador ? 250 : null);
+          if (cicloBase) {
+            proximoServiceHoras = cicloBase;
+            hsFaltantes = parseFloat((cicloBase - hsPostUltimoService).toFixed(2));
+            proximoServiceNombre = `${cicloBase} HS`;
+          }
         } else if (targetHours.length > 0) {
           // Si aún no se registró el reset explícito, calcular respecto al múltiplo más cercano
           const primerIntervalo = targetHours[0];
@@ -343,6 +379,7 @@ export async function GET(request) {
       planta,
       total_equipos: equiposSummary.length,
       equipos: equiposSummary,
+      availableMachines,
       ultimas_lecturas_globales: lecturasRes.rows.slice(0, 30)
     });
 
@@ -360,6 +397,24 @@ export async function POST(request) {
   try {
     await initMantenimientoTables();
     const body = await request.json();
+
+    if (body.action === 'add_equipo') {
+      if (!body.machine_id) return NextResponse.json({ error: 'machine_id requerido' }, { status: 400 });
+      await query(`
+        IF EXISTS (SELECT 1 FROM mto_horometro_equipos WHERE machine_id = $1)
+          UPDATE mto_horometro_equipos SET activo = 1 WHERE machine_id = $1
+        ELSE
+          INSERT INTO mto_horometro_equipos (machine_id, activo) VALUES ($1, 1)
+      `, [body.machine_id]);
+      return NextResponse.json({ success: true, message: 'Equipo agregado a Horómetros' });
+    }
+
+    if (body.action === 'remove_equipo') {
+      if (!body.machine_id) return NextResponse.json({ error: 'machine_id requerido' }, { status: 400 });
+      await query(`UPDATE mto_horometro_equipos SET activo = 0 WHERE machine_id = $1`, [body.machine_id]);
+      return NextResponse.json({ success: true, message: 'Equipo quitado de Horómetros' });
+    }
+
     const {
       machine_id,
       fecha_lectura,
@@ -426,6 +481,24 @@ export async function PUT(request) {
   try {
     await initMantenimientoTables();
     const body = await request.json();
+
+    if (body.action === 'add_equipo') {
+      if (!body.machine_id) return NextResponse.json({ error: 'machine_id requerido' }, { status: 400 });
+      await query(`
+        IF EXISTS (SELECT 1 FROM mto_horometro_equipos WHERE machine_id = $1)
+          UPDATE mto_horometro_equipos SET activo = 1 WHERE machine_id = $1
+        ELSE
+          INSERT INTO mto_horometro_equipos (machine_id, activo) VALUES ($1, 1)
+      `, [body.machine_id]);
+      return NextResponse.json({ success: true, message: 'Equipo agregado a Horómetros' });
+    }
+
+    if (body.action === 'remove_equipo') {
+      if (!body.machine_id) return NextResponse.json({ error: 'machine_id requerido' }, { status: 400 });
+      await query(`UPDATE mto_horometro_equipos SET activo = 0 WHERE machine_id = $1`, [body.machine_id]);
+      return NextResponse.json({ success: true, message: 'Equipo quitado de Horómetros' });
+    }
+
     const {
       id_lectura,
       fuente, // 'MANUAL' | 'CHECKLIST'
