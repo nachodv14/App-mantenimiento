@@ -80,9 +80,16 @@ export async function POST(request) {
         return NextResponse.json({ error: 'Falta metric_code' }, { status: 400 });
       }
 
-      const gVal = green_limit !== undefined && green_limit !== null ? String(green_limit).trim() : null;
-      const yVal = yellow_limit !== undefined && yellow_limit !== null ? String(yellow_limit).trim() : null;
-      const rVal = red_limit !== undefined && red_limit !== null ? String(red_limit).trim() : null;
+      const parseLimit = (val) => {
+        if (val === undefined || val === null) return null;
+        const s = String(val).trim().replace(',', '.');
+        if (s === '') return null;
+        const n = Number(s);
+        return Number.isFinite(n) ? n : null;
+      };
+      const gVal = parseLimit(green_limit);
+      const yVal = parseLimit(yellow_limit);
+      const rVal = parseLimit(red_limit);
 
       await query(`
         IF EXISTS (
