@@ -41,5 +41,18 @@ export async function initBoardTables() {
     BEGIN
       ALTER TABLE annual_board_thresholds ADD red_limit NVARCHAR(100) NULL;
     END;
+
+    -- Asegurar que green_limit, yellow_limit y red_limit sean NVARCHAR(100)
+    IF EXISTS (
+      SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+      WHERE TABLE_NAME = 'annual_board_thresholds'
+        AND COLUMN_NAME IN ('green_limit', 'yellow_limit', 'red_limit')
+        AND DATA_TYPE <> 'nvarchar'
+    )
+    BEGIN
+      ALTER TABLE annual_board_thresholds ALTER COLUMN green_limit NVARCHAR(100) NULL;
+      ALTER TABLE annual_board_thresholds ALTER COLUMN yellow_limit NVARCHAR(100) NULL;
+      ALTER TABLE annual_board_thresholds ALTER COLUMN red_limit NVARCHAR(100) NULL;
+    END;
   `);
 }

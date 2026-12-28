@@ -82,10 +82,8 @@ export async function POST(request) {
 
       const parseLimit = (val) => {
         if (val === undefined || val === null) return null;
-        const s = String(val).trim().replace(',', '.');
-        if (s === '') return null;
-        const n = Number(s);
-        return Number.isFinite(n) ? n : null;
+        const s = String(val).trim();
+        return s === '' ? null : s;
       };
       const gVal = parseLimit(green_limit);
       const yVal = parseLimit(yellow_limit);
