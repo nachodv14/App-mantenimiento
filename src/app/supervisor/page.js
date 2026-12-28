@@ -3590,6 +3590,61 @@ export default function SupervisorView() {
               </>
             )}
 
+            {/* SECCIÓN PY: INDICADORES MENSUALES CLAVE */}
+            {user.plant === 'PY' && metrics?.pyKPIs && (
+              <>
+                {renderReliabilityKpis(metrics.pyKPIs.reliabilityMetrics || metrics.reliabilityMetrics)}
+                <div>
+                  <h3 style={{ borderBottom: '2px solid #e2e8f0', paddingBottom: '0.5rem', marginBottom: '1.25rem', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    📊 Indicadores de Disponibilidad de Equipos (Planta PY)
+                  </h3>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.25rem' }}>
+                    {[
+                      { label: '1) Disponibilidad P13', sub: 'Compresor P13', val: metrics.pyKPIs.disponibilidadP13 },
+                      { label: '2) Menor Disponibilidad Línea Clavos', sub: 'CLA01, PU01, EM01', val: metrics.pyKPIs.menorDisponibilidadClavos },
+                      { label: '3) Disponibilidad TR01', sub: 'Trefiladora TR01', val: metrics.pyKPIs.disponibilidadTR01 },
+                      { label: '4) Disponibilidad TR05', sub: 'Trefiladora TR05', val: metrics.pyKPIs.disponibilidadTR05 },
+                      { label: '5) Disponibilidad DRUIDS02', sub: 'Línea de Galvanizado DRUIDS02', val: metrics.pyKPIs.disponibilidadDRUIDS02 },
+                      { label: '6) Disponibilidad DRUPAK01', sub: 'DRUPAK01', val: metrics.pyKPIs.disponibilidadDRUPAK01 },
+                      { label: '7) Disponibilidad Puentes Grúas', sub: 'R24', val: metrics.pyKPIs.disponibilidadR24 },
+                      { label: '8) Disponibilidad S13', sub: 'Autoelevador S13', val: metrics.pyKPIs.disponibilidadS13 },
+                      { label: '9) Disponibilidad H05', sub: 'Schnell Reta 12 H05', val: metrics.pyKPIs.disponibilidadH05 },
+                    ].map((item, idx) => (
+                      <div key={idx} className="card" style={{ padding: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div>
+                          <strong style={{ fontSize: '1.05rem', display: 'block', color: '#1e293b' }}>{item.label}</strong>
+                          <span style={{ fontSize: '0.8rem', color: '#64748b' }}>{item.sub}</span>
+                        </div>
+                        {renderKpiBadge(item.val)}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ marginTop: '1.5rem' }}>
+                  <h3 style={{ borderBottom: '2px solid #e2e8f0', paddingBottom: '0.5rem', marginBottom: '1.25rem', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    ⏱️ Distribución de Horas Hombre (Planta PY)
+                  </h3>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1.25rem' }}>
+                    {[
+                      { label: '% H-H Trabajos Correctivos', val: metrics.pyKPIs.hhMetrics?.pctHHCorrectivo },
+                      { label: '% H-H Trabajos Preventivos', val: metrics.pyKPIs.hhMetrics?.pctHHPreventivo },
+                      { label: '% H-H Trabajos Edilicios', val: metrics.pyKPIs.hhMetrics?.pctHHEdilicio },
+                      { label: '% H-H No Laborables', val: metrics.pyKPIs.hhMetrics?.pctHHAusentismo },
+                      { label: '% H-H Producción', val: metrics.pyKPIs.hhMetrics?.pctHHProduccion },
+                    ].map((item, idx) => (
+                      <div key={idx} className="card" style={{ padding: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <strong style={{ fontSize: '1rem', color: '#1e293b' }}>{item.label}</strong>
+                        <span style={{ fontWeight: 700, fontSize: '1.15rem', color: '#0f172a', background: '#f1f5f9', padding: '0.35rem 0.75rem', borderRadius: '8px' }}>
+                          {item.val !== null && item.val !== undefined ? `${item.val}%` : 'S/D'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
             {/* SECCIÓN PIL: INDICADORES MENSUALES CLAVE */}
             {user.plant === 'PIL' && metrics?.pilKPIs && (
               <>

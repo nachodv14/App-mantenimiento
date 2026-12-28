@@ -1218,6 +1218,37 @@ export async function GET(request) {
       unconfiguredMachines,
       reliabilityMetrics,
       mtoCompliance,
+      pyKPIs: (() => {
+        const findAvail = (code) => {
+          const found = machinesAvailabilityList.find(m =>
+            (m.name || '').toUpperCase().startsWith(code.toUpperCase() + ' ') ||
+            (m.name || '').toUpperCase() === code.toUpperCase() ||
+            (m.name || '').toUpperCase().includes(code.toUpperCase())
+          );
+          return found ? found.availability_pct : null;
+        };
+        const clavos = [findAvail('CLA01'), findAvail('PU01'), findAvail('EM01')].filter(v => v !== null);
+        return {
+          reliabilityMetrics,
+          disponibilidadP13: findAvail('P13'),
+          menorDisponibilidadClavos: clavos.length > 0 ? Math.min(...clavos) : null,
+          disponibilidadTR01: findAvail('TR01'),
+          disponibilidadTR05: findAvail('TR05'),
+          disponibilidadDRUIDS02: findAvail('DRUIDS02'),
+          disponibilidadDRUPAK01: findAvail('DRUPAK01'),
+          disponibilidadR24: findAvail('R24'),
+          disponibilidadS13: findAvail('S13'),
+          disponibilidadH05: findAvail('H05'),
+          hhMetrics: {
+            totalHHLoaded: parseFloat(totalHHLoaded.toFixed(2)),
+            pctHHCorrectivo,
+            pctHHPreventivo,
+            pctHHEdilicio: typeof pctHHEdilicio !== 'undefined' ? pctHHEdilicio : 0,
+            pctHHAusentismo,
+            pctHHProduccion: typeof pctHHProduccion !== 'undefined' ? pctHHProduccion : 0,
+          }
+        };
+      })(),
       sl2KPIs: {
         reliabilityMetrics,
         disponibilidadFL02: kpiFL02 ? kpiFL02.availability_pct : null,
@@ -1392,6 +1423,37 @@ export async function GET(request) {
           ausentismoBreakdown: Object.entries(hhAusentismoBreakdown).map(([name, hs]) => ({ name, hours: parseFloat(hs.toFixed(2)) })).sort((a,b) => b.hours - a.hours)
         }
       },
+      pyKPIs: (() => {
+        const findAvail = (code) => {
+          const found = machinesAvailabilityList.find(m =>
+            (m.name || '').toUpperCase().startsWith(code.toUpperCase() + ' ') ||
+            (m.name || '').toUpperCase() === code.toUpperCase() ||
+            (m.name || '').toUpperCase().includes(code.toUpperCase())
+          );
+          return found ? found.availability_pct : null;
+        };
+        const clavos = [findAvail('CLA01'), findAvail('PU01'), findAvail('EM01')].filter(v => v !== null);
+        return {
+          reliabilityMetrics,
+          disponibilidadP13: findAvail('P13'),
+          menorDisponibilidadClavos: clavos.length > 0 ? Math.min(...clavos) : null,
+          disponibilidadTR01: findAvail('TR01'),
+          disponibilidadTR05: findAvail('TR05'),
+          disponibilidadDRUIDS02: findAvail('DRUIDS02'),
+          disponibilidadDRUPAK01: findAvail('DRUPAK01'),
+          disponibilidadR24: findAvail('R24'),
+          disponibilidadS13: findAvail('S13'),
+          disponibilidadH05: findAvail('H05'),
+          hhMetrics: {
+            totalHHLoaded: parseFloat(totalHHLoaded.toFixed(2)),
+            pctHHCorrectivo,
+            pctHHPreventivo,
+            pctHHEdilicio: typeof pctHHEdilicio !== 'undefined' ? pctHHEdilicio : 0,
+            pctHHAusentismo,
+            pctHHProduccion: typeof pctHHProduccion !== 'undefined' ? pctHHProduccion : 0,
+          }
+        };
+      })(),
       cbaKPIs: {
         reliabilityMetrics,
         availabilities: cbaKpisObj,
