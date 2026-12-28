@@ -510,6 +510,54 @@ export default function AnnualBoardTab({ user }) {
     }
 
     // =========================================================================
+    // PY - PLANTA PARAGUAY
+    // =========================================================================
+    else if (plant === 'PY') {
+      addRow({ objective: 'DISPONIBILIDAD P13', metricCode: 'AVAIL_P13', defaultOperator: 'HIGHER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => getMachVal(m, 'P13') });
+      addRow({
+        objective: 'MENOR DISPONIBILIDAD LINEA CLAVOS (CLA01, PU01, EM01)',
+        metricCode: 'AVAIL_MIN_CLAVOS',
+        defaultOperator: 'HIGHER_IS_BETTER',
+        defaultGreen: '',
+        defaultYellow: '',
+        defaultRed: '',
+        getValue: (m) => {
+          const vals = [getMachVal(m, 'CLA01'), getMachVal(m, 'PU01'), getMachVal(m, 'EM01')].filter(v => v !== null && v !== undefined);
+          return vals.length > 0 ? Math.min(...vals) : null;
+        }
+      });
+      addRow({ objective: 'DISPONIBILIDAD TREFILADORA TR01', metricCode: 'AVAIL_TR01', defaultOperator: 'HIGHER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => getMachVal(m, 'TR01') });
+      addRow({ objective: 'DISPONIBILIDAD TREFILADORA TR05', metricCode: 'AVAIL_TR05', defaultOperator: 'HIGHER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => getMachVal(m, 'TR05') });
+      addRow({ objective: 'DISPONIBILIDAD LINEA DE GALVANIZADO DRUIDS02', metricCode: 'AVAIL_DRUIDS02', defaultOperator: 'HIGHER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => getMachVal(m, 'DRUIDS02') });
+      addRow({ objective: 'DISPONIBILIDAD DRUPAK01', metricCode: 'AVAIL_DRUPAK01', defaultOperator: 'HIGHER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => getMachVal(m, 'DRUPAK01') });
+      addRow({
+        objective: 'DISPONIBILIDAD MEDIA DE PUENTES GRUAS (R24)',
+        metricCode: 'AVAIL_MEDIA_PUENTES_PY',
+        defaultOperator: 'HIGHER_IS_BETTER',
+        defaultGreen: '',
+        defaultYellow: '',
+        defaultRed: '',
+        getValue: (m) => getMachVal(m, 'R24')
+      });
+      addRow({ objective: 'DISPONIBILIDAD S13', metricCode: 'AVAIL_S13', defaultOperator: 'HIGHER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => getMachVal(m, 'S13') });
+      addRow({ objective: 'DISPONIBILIDAD H05', metricCode: 'AVAIL_H05', defaultOperator: 'HIGHER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => getMachVal(m, 'H05') });
+
+      // Horas Hombre
+      addRow({ objective: '% H-H TRABAJOS CORRECTIVOS', metricCode: 'HH_CORRECTIVO', defaultOperator: 'LOWER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => m.pctHHCorrectivo });
+      addRow({ objective: '% H-H TRABAJOS PREVENTIVOS', metricCode: 'HH_PREVENTIVO', defaultOperator: 'HIGHER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => m.pctHHPreventivo });
+      addRow({ objective: '% H-H TRABAJOS EDILICIOS', metricCode: 'HH_EDILICIO', defaultOperator: 'LOWER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => m.pctHHEdilicio });
+      addRow({ objective: '% H-H NO LABORABLES', metricCode: 'HH_AUSENTISMO', defaultOperator: 'LOWER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => m.pctHHAusentismo });
+      addRow({ objective: '% H-H PRODUCCION', metricCode: 'HH_PRODUCCION', defaultOperator: 'LOWER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => m.pctHHProduccion });
+
+      // Cumplimiento MTO
+      addRow({ objective: '% DE CUMPLIMIENTO DEL PLAN PREVENTIVO', metricCode: 'MTO_CUMP_PREV', defaultOperator: 'HIGHER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => m.pctCumplimientoPrev });
+      addRow({ objective: '% DE CUMPLIMIENTO DEL PLAN AUTONOMO', metricCode: 'MTO_CUMP_AUTO', defaultOperator: 'HIGHER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => m.pctCumplimientoAuto });
+      addRow({ objective: '% DE MANTENIMIENTOS PREVENTIVOS POSTERGADOS', metricCode: 'MTO_PREV_REPROG', defaultOperator: 'LOWER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => m.pctPrevReprogramados });
+      addRow({ objective: '% DE MANTENIMIENTOS AUTONOMOS POSTERGADOS', metricCode: 'MTO_AUTO_POST', defaultOperator: 'LOWER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => m.pctAutoPostergados });
+      addRow({ objective: 'CUMPLIMIENTO DE LAS TAREAS PROGRAMADAS (%)', metricCode: 'MTO_CUMP_TP', defaultOperator: 'HIGHER_IS_BETTER', defaultGreen: '', defaultYellow: '', defaultRed: '', getValue: (m) => m.pctTareasProgramadas });
+    }
+
+    // =========================================================================
     // PIL - PLANTA PILAR (Los 3 equipos clave de su solapa Indicadores)
     // =========================================================================
     else if (plant === 'PIL') {
